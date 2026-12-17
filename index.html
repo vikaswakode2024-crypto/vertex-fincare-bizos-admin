@@ -189,6 +189,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 <footer>Vertex FinCare BizOS | Secure Business Operating System</footer>
 
 <script type="module">
+  <script>
+document.getElementById('loginButton').addEventListener('click', function() {
+  alert('LOGIN BUTTON WORKING');
+});
+</script>
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 const SUPABASE_URL='https://finpsqrhempovnlsskem.supabase.co';
