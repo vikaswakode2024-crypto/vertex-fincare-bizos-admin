@@ -57,7 +57,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 </style>
 </head>
 <body>
-
 <header>
 <div class="brand">
 <div class="logo">V</div>
@@ -67,7 +66,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 </header>
 
 <main>
-
 <section id="loginView" class="panel auth">
 <div class="eyebrow">SECURE ADMIN PORTAL</div>
 <h1>Vertex FinCare Login</h1>
@@ -107,7 +105,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 </div>
 <button id="logoutButton" class="secondary">Logout</button>
 </div>
-
 <div class="panel">
 <h2>Welcome to Vertex FinCare BizOS</h2>
 <p>Your business operations workspace.</p>
@@ -116,7 +113,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 <button class="primary" id="openCRM">Open CRM</button>
 </div>
 </div>
-
 <div class="grid">
 <div class="tile">👥<b>CRM</b><small>Customer and Lead Management</small><button class="secondary" data-module="crm">Open CRM</button></div>
 <div class="tile">💳<b>Loan Management</b><small>Applications and Lenders</small></div>
@@ -148,21 +144,21 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 <div><label>Customer Name *</label><input id="customerName" required maxlength="120"></div>
 <div><label>Mobile Number *</label><input id="mobile" type="tel" required maxlength="15" pattern="[0-9+ -]{10,15}"></div>
 <div><label>Email</label><input id="customerEmail" type="email"></div>
+
 <div>
-<label>Service Required *</label>
-<select id="serviceRequired" required>
-<option value="">Select Service</option>
-<option>Personal Loan</option>
-<option>Business Loan</option>
-<option>Mortgage Loan</option>
-<option>Vehicle Loan</option>
-<option>Insurance</option>
-<option>Banking BC</option>
-<option>Government Scheme</option>
-<option>Business Registration</option>
-<option>Other</option>
+<label>Main Service Category *</label>
+<select id="serviceCategory" required>
+<option value="">Loading categories...</option>
 </select>
 </div>
+
+<div>
+<label>Service Subcategory *</label>
+<select id="serviceSubcategory" required disabled>
+<option value="">Select category first</option>
+</select>
+</div>
+
 <div>
 <label>Lead Status</label>
 <select id="leadStatus">
@@ -198,7 +194,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 <div id="leadList"><p>Loading leads...</p></div>
 </div>
 </section>
-
 </main>
 
 <footer>Vertex FinCare BizOS | Secure Business Operating System</footer>
@@ -206,7 +201,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 <script type="module">
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-/* SUPABASE CONFIGURATION */
 const SUPABASE_URL='https://finpsqrhempovnlsskem.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_Frg4fVkkByNm4PdCQEtBpQ_hIcu7Wbf';
 const LIVE_URL='https://vikaswakode2024-crypto.github.io/vertex-fincare-bizos-admin/';
@@ -217,14 +211,11 @@ auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType
 
 const $=id=>document.getElementById(id);
 const views=['loginView','recoveryView','dashboardView','crmView'];
-let currentUser=null;
-let currentRole=null;
-let leadsCache=[];
+let currentUser=null,currentRole=null,leadsCache=[];
+let categories=[],subcategories=[];
 let recoveryMode=new URLSearchParams(location.search).get('mode')==='recovery';
 
-function showView(id){
-views.forEach(v=>$(v).classList.toggle('hidden',v!==id));
-}
+function showView(id){views.forEach(v=>$(v).classList.toggle('hidden',v!==id));}
 function showMessage(id,text,type='error'){
 const el=$(id);el.textContent=text;el.className='notice '+type;el.style.display='block';
 }
@@ -240,9 +231,56 @@ function prettyStatus(status){
 return {new:'New',follow_up:'Follow-up',interested:'Interested',converted:'Converted',lost:'Lost'}[status]||status;
 }
 
+/* LOAD CATEGORY MASTER DATA */
+async function loadServiceCategories(){
+const categorySelect=$('serviceCategory');
+const subSelect=$('serviceSubcategory');
+
+categorySelect.innerHTML='<option value="">Loading categories...</option>';
+subSelect.innerHTML='<option value="">Select category first</option>';
+subSelect.disabled=true;
+
+const [catResult,subResult]=await Promise.all([
+sb.from('service_categories').select('id,category_name,sort_order').order('sort_order'),
+sb.from('service_subcategories').select('id,category_id,subcategory_name,sort_order').order('sort_order')
+]);
+
+if(catResult.error)throw catResult.error;
+if(subResult.error)throw subResult.error;
+
+categories=catResult.data||[];
+subcategories=subResult.data||[];
+
+categorySelect.innerHTML='<option value="">Select Main Service</option>'+
+categories.map(c=>`<option value="${escapeHTML(c.id)}">${escapeHTML(c.category_name)}</option>`).join('');
+
+if(!categories.length){
+categorySelect.innerHTML='<option value="">No categories found</option>';
+throw new Error('No service categories found in database.');
+}
+}
+
+function updateSubcategories(){
+const categoryId=$('serviceCategory').value;
+const subSelect=$('serviceSubcategory');
+
+const options=subcategories.filter(s=>s.category_id===categoryId);
+subSelect.innerHTML='<option value="">Select Sub Service</option>'+
+options.map(s=>`<option value="${escapeHTML(s.id)}">${escapeHTML(s.subcategory_name)}</option>`).join('');
+subSelect.disabled=options.length===0;
+
+if(!options.length){
+subSelect.innerHTML='<option value="">No subcategories available</option>';
+}
+}
+
+$('serviceCategory').addEventListener('change',updateSubcategories);
+
 /* ROLE CHECK */
 async function checkUser(session){
-if(!session?.user){currentUser=null;currentRole=null;showView('loginView');return;}
+if(!session?.user){
+currentUser=null;currentRole=null;showView('loginView');return;
+}
 currentUser=session.user;
 
 const {data:admin,error:adminError}=await sb.rpc('crm_user_has_role',{check_role:'super_admin'});
@@ -319,22 +357,40 @@ finally{button.disabled=false;}
 $('leadForm').addEventListener('submit',async e=>{
 e.preventDefault();
 if(!currentUser)return;
+
+const categoryId=$('serviceCategory').value;
+const subcategoryId=$('serviceSubcategory').value;
+const category=categories.find(c=>c.id===categoryId);
+const subcategory=subcategories.find(s=>s.id===subcategoryId);
+
+if(!category||!subcategory){
+showMessage('crmMessage','Please select a valid category and subcategory.');
+return;
+}
+
 const button=$('saveLeadButton');button.disabled=true;button.textContent='Saving...';
+
 try{
 const lead={
 customer_name:$('customerName').value.trim(),
 mobile:$('mobile').value.trim(),
 email:$('customerEmail').value.trim()||null,
-service_required:$('serviceRequired').value,
+service_required:category.category_name+' - '+subcategory.subcategory_name,
+service_category_id:categoryId,
+service_subcategory_id:subcategoryId,
 lead_status:$('leadStatus').value,
 next_follow_up:$('followUpDate').value||null,
 assigned_to:currentUser.id,
 created_by:currentUser.id,
 notes:$('leadNotes').value.trim()||null
 };
+
 const {error}=await sb.from('crm_leads').insert(lead);
 if(error)throw error;
+
 $('leadForm').reset();
+$('serviceSubcategory').innerHTML='<option value="">Select category first</option>';
+$('serviceSubcategory').disabled=true;
 showMessage('crmMessage','Customer lead saved successfully!','success');
 await loadLeads();
 }catch(err){showMessage('crmMessage',err.message);}
@@ -360,19 +416,27 @@ $('leadList').textContent='Could not load leads: '+err.message;
 function renderLeads(){
 const search=$('searchLeads').value.trim().toLowerCase();
 const status=$('filterStatus').value;
+
 const filtered=leadsCache.filter(lead=>{
 const matchesSearch=(lead.customer_name||'').toLowerCase().includes(search)||(lead.mobile||'').toLowerCase().includes(search);
 return matchesSearch&&(!status||lead.lead_status===status);
 });
+
 if(!filtered.length){$('leadList').innerHTML='<p>No matching customer leads found.</p>';return;}
 
 $('leadList').innerHTML=filtered.map(lead=>{
 const canEdit=currentRole==='super_admin'||(lead.assigned_to===currentUser.id&&lead.created_by===currentUser.id);
+const category=categories.find(c=>c.id===lead.service_category_id);
+const subcategory=subcategories.find(s=>s.id===lead.service_subcategory_id);
+const serviceLabel=category&&subcategory
+?category.category_name+' - '+subcategory.subcategory_name
+:lead.service_required||'-';
+
 return `<article class="lead">
 <div class="row"><h3>${escapeHTML(lead.customer_name)}</h3><span class="status">${escapeHTML(prettyStatus(lead.lead_status))}</span></div>
 <p><b>Mobile:</b> ${escapeHTML(lead.mobile)}</p>
 <p><b>Email:</b> ${escapeHTML(lead.email||'-')}</p>
-<p><b>Service:</b> ${escapeHTML(lead.service_required)}</p>
+<p><b>Service:</b> ${escapeHTML(serviceLabel)}</p>
 <p><b>Next Follow-up:</b> ${escapeHTML(lead.next_follow_up||'Not scheduled')}</p>
 <p><b>Notes:</b> ${escapeHTML(lead.notes||'-')}</p>
 ${canEdit?`<div class="actions"><button class="secondary" data-edit="${escapeHTML(lead.id)}">Update Status</button></div>`:''}
@@ -406,9 +470,18 @@ $('searchLeads').addEventListener('input',renderLeads);
 $('filterStatus').addEventListener('change',renderLeads);
 
 /* NAVIGATION */
-$('openCRM').addEventListener('click',()=>{showView('crmView');loadLeads();});
+async function openCRM(){
+showView('crmView');
+try{
+await loadServiceCategories();
+}catch(err){
+showMessage('crmMessage','Could not load service categories: '+err.message);
+}
+await loadLeads();
+}
+$('openCRM').addEventListener('click',openCRM);
 document.querySelectorAll('[data-module="crm"]').forEach(button=>{
-button.addEventListener('click',()=>{showView('crmView');loadLeads();});
+button.addEventListener('click',openCRM);
 });
 $('backDashboard').addEventListener('click',()=>showView('dashboardView'));
 
@@ -437,15 +510,4 @@ showView('loginView');showMessage('loginError',err.message);
 }
 
 /* PASSWORD RECOVERY EVENT */
-sb.auth.onAuthStateChange((event,session)=>{
-if(event==='PASSWORD_RECOVERY'){
-recoveryMode=true;showView('recoveryView');
-}
-if(event==='SIGNED_OUT'){
-currentUser=null;currentRole=null;
-if(!recoveryMode)showView('loginView');
-}
-});
-</script>
-</body>
-</html>
+sb.auth.onAuthStateChange((event,session)
