@@ -26,7 +26,6 @@ p{color:var(--muted);line-height:1.5}
 label{display:block;font-weight:bold;margin:15px 0 7px}
 input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px;background:white}
 textarea{min-height:90px;resize:vertical}
-input:focus,select:focus,textarea:focus{outline:2px solid #f28c2860;border-color:var(--orange)}
 button{border:0;border-radius:9px;padding:12px 15px;font-weight:bold;font-size:14px;cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
 .primary{background:var(--navy);color:white}
@@ -50,13 +49,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .lead p{margin:5px 0;font-size:14px}
 .status{display:inline-block;padding:5px 9px;border-radius:20px;background:#edf2f7;font-size:11px;font-weight:bold}
 .muted{color:var(--muted);font-size:12px}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
-@media(max-width:650px){main{margin:20px auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr}.toolbar{grid-template-columns:1fr}.panel{padding:17px}h1{font-size:25px}}
+@media(max-width:650px){
+main{margin:20px auto}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.formgrid{grid-template-columns:1fr}
+.toolbar{grid-template-columns:1fr}
+.panel{padding:17px}
+h1{font-size:25px}
+}
 @media(max-width:360px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
+
 <header>
 <div class="brand">
 <div class="logo">V</div>
@@ -72,7 +78,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 <p>Sign in using your authorized account.</p>
 <form id="loginForm">
 <label>Email Address</label>
-<input id="email" type="email" value="vikaswakode2024@gmail.com" autocomplete="username" required>
+<input id="email" type="email" autocomplete="username" required>
 <label>Password</label>
 <input id="password" type="password" autocomplete="current-password" required>
 <button class="primary full" id="loginButton" type="submit">Sign in securely</button>
@@ -143,16 +149,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 <div><label>Customer Name *</label><input id="customerName" required maxlength="120"></div>
 <div><label>Mobile Number *</label><input id="mobile" type="tel" required maxlength="15" pattern="[0-9+ -]{10,15}"></div>
 <div><label>Email</label><input id="customerEmail" type="email"></div>
-<div>
-<label>Main Service Category *</label>
-<select id="serviceCategory" required><option value="">Loading categories...</option></select>
-</div>
-<div>
-<label>Service Subcategory *</label>
-<select id="serviceSubcategory" required disabled><option value="">Select category first</option></select>
-</div>
-<div>
-<label>Lead Status</label>
+<div><label>Main Service Category *</label><select id="serviceCategory" required><option value="">Select Main Service</option></select></div>
+<div><label>Service Subcategory *</label><select id="serviceSubcategory" required disabled><option value="">Select category first</option></select></div>
+<div><label>Lead Status</label>
 <select id="leadStatus">
 <option value="new">New</option>
 <option value="follow_up">Follow-up</option>
@@ -186,14 +185,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 </div>
 </section>
 </main>
+
 <footer>Vertex FinCare BizOS | Secure Business Operating System</footer>
 
 <script type="module">
-  <script>
-document.getElementById('loginButton').addEventListener('click', function() {
-  alert('LOGIN BUTTON WORKING');
-});
-</script>
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 const SUPABASE_URL='https://finpsqrhempovnlsskem.supabase.co';
@@ -201,7 +196,12 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_Frg4fVkkByNm4PdCQEtBpQ_hIcu7Wbf';
 const LIVE_URL='https://vikaswakode2024-crypto.github.io/vertex-fincare-bizos-admin/';
 
 const sb=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
-auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}
+auth:{
+persistSession:true,
+autoRefreshToken:true,
+detectSessionInUrl:true,
+flowType:'implicit'
+}
 });
 
 const $=id=>document.getElementById(id);
@@ -212,29 +212,42 @@ let categories=[],subcategories=[];
 function showView(id){
 views.forEach(v=>$(v).classList.toggle('hidden',v!==id));
 }
+
 function showMessage(id,text,type='error'){
 const el=$(id);
 el.textContent=text;
 el.className='notice '+type;
 el.style.display='block';
 }
+
 function clearMessages(){
 ['loginError','loginSuccess','recoveryError','crmMessage'].forEach(id=>{
 $(id).textContent='';
 $(id).style.display='none';
 });
 }
+
 function escapeHTML(value=''){
-return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+return String(value).replace(/[&<>"']/g,c=>({
+'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
 }
+
 function prettyStatus(status){
-return {new:'New',follow_up:'Follow-up',interested:'Interested',converted:'Converted',lost:'Lost'}[status]||status;
+return {
+new:'New',
+follow_up:'Follow-up',
+interested:'Interested',
+converted:'Converted',
+lost:'Lost'
+}[status]||status;
 }
 
 /* CATEGORY MASTER */
 async function loadServiceCategories(){
 const categorySelect=$('serviceCategory');
 const subSelect=$('serviceSubcategory');
+
 categorySelect.innerHTML='<option value="">Loading categories...</option>';
 subSelect.innerHTML='<option value="">Select category first</option>';
 subSelect.disabled=true;
@@ -253,19 +266,25 @@ subcategories=subResult.data||[];
 categorySelect.innerHTML='<option value="">Select Main Service</option>'+
 categories.map(c=>`<option value="${escapeHTML(c.id)}">${escapeHTML(c.category_name)}</option>`).join('');
 
-if(!categories.length)throw new Error('No service categories found in database.');
+if(!categories.length){
+throw new Error('No service categories found in database.');
+}
 }
 
 function updateSubcategories(){
 const categoryId=$('serviceCategory').value;
 const subSelect=$('serviceSubcategory');
+
 const options=subcategories.filter(s=>s.category_id===categoryId);
 
 subSelect.innerHTML='<option value="">Select Sub Service</option>'+
 options.map(s=>`<option value="${escapeHTML(s.id)}">${escapeHTML(s.subcategory_name)}</option>`).join('');
+
 subSelect.disabled=options.length===0;
 
-if(!options.length)subSelect.innerHTML='<option value="">No subcategories available</option>';
+if(!options.length){
+subSelect.innerHTML='<option value="">No subcategories available</option>';
+}
 }
 
 /* ROLE CHECK */
@@ -276,16 +295,22 @@ currentRole=null;
 showView('loginView');
 return;
 }
+
 currentUser=session.user;
 
-const {data:admin,error:adminError}=await sb.rpc('crm_user_has_role',{check_role:'super_admin'});
+const {data:admin,error:adminError}=await sb.rpc(
+'crm_user_has_role',{check_role:'super_admin'}
+);
 if(adminError)throw adminError;
 
 if(admin===true){
 currentRole='super_admin';
 }else{
-const {data:partner,error:partnerError}=await sb.rpc('crm_user_has_role',{check_role:'partner'});
+const {data:partner,error:partnerError}=await sb.rpc(
+'crm_user_has_role',{check_role:'partner'}
+);
 if(partnerError)throw partnerError;
+
 if(partner!==true){
 await sb.auth.signOut();
 currentUser=null;
@@ -297,6 +322,7 @@ currentRole='partner';
 
 $('signedInAs').textContent='Signed in as '+currentUser.email;
 $('roleBadge').textContent=currentRole==='super_admin'?'SUPER ADMIN':'BUSINESS PARTNER';
+
 showView('dashboardView');
 await loadLeads();
 }
@@ -305,6 +331,7 @@ await loadLeads();
 $('loginForm').addEventListener('submit',async e=>{
 e.preventDefault();
 clearMessages();
+
 const button=$('loginButton');
 button.disabled=true;
 button.textContent='Signing in...';
@@ -314,8 +341,10 @@ const {data,error}=await sb.auth.signInWithPassword({
 email:$('email').value.trim(),
 password:$('password').value
 });
+
 if(error)throw error;
 await checkUser(data.session);
+
 }catch(err){
 showMessage('loginError',err.message||'Login failed.');
 }finally{
@@ -327,19 +356,30 @@ button.textContent='Sign in securely';
 /* FORGOT PASSWORD */
 $('forgotButton').addEventListener('click',async()=>{
 clearMessages();
+
 const email=$('email').value.trim();
+
 if(!email){
 showMessage('loginError','Enter your registered email.');
 return;
 }
+
 const button=$('forgotButton');
 button.disabled=true;
+
 try{
 const {error}=await sb.auth.resetPasswordForEmail(email,{
 redirectTo:LIVE_URL+'?mode=recovery'
 });
+
 if(error)throw error;
-showMessage('loginSuccess','If the account exists, a recovery email has been sent.','success');
+
+showMessage(
+'loginSuccess',
+'If the account exists, a recovery email has been sent.',
+'success'
+);
+
 }catch(err){
 showMessage('loginError',err.message||'Could not send recovery email.');
 }finally{
@@ -350,6 +390,7 @@ button.disabled=false;
 /* PASSWORD RECOVERY */
 $('recoveryForm').addEventListener('submit',async e=>{
 e.preventDefault();
+
 const password=$('newPassword').value;
 const confirm=$('confirmPassword').value;
 
@@ -357,6 +398,7 @@ if(password.length<8){
 showMessage('recoveryError','Minimum 8 characters required.');
 return;
 }
+
 if(password!==confirm){
 showMessage('recoveryError','Passwords do not match.');
 return;
@@ -364,19 +406,26 @@ return;
 
 const button=$('updateButton');
 button.disabled=true;
+
 try{
 const {data,error:sessionError}=await sb.auth.getSession();
 if(sessionError)throw sessionError;
-if(!data.session)throw new Error('Recovery session expired. Request a new link.');
+
+if(!data.session){
+throw new Error('Recovery session expired. Request a new link.');
+}
 
 const {error}=await sb.auth.updateUser({password});
 if(error)throw error;
 
 await sb.auth.signOut();
+
 history.replaceState({},document.title,LIVE_URL);
 $('recoveryForm').reset();
 showView('loginView');
+
 showMessage('loginSuccess','Password updated. Please sign in.','success');
+
 }catch(err){
 showMessage('recoveryError',err.message||'Password update failed.');
 }finally{
@@ -391,6 +440,7 @@ if(!currentUser)return;
 
 const categoryId=$('serviceCategory').value;
 const subcategoryId=$('serviceSubcategory').value;
+
 const category=categories.find(c=>c.id===categoryId);
 const subcategory=subcategories.find(s=>s.id===subcategoryId);
 
@@ -424,8 +474,10 @@ if(error)throw error;
 $('leadForm').reset();
 $('serviceSubcategory').innerHTML='<option value="">Select category first</option>';
 $('serviceSubcategory').disabled=true;
+
 showMessage('crmMessage','Customer lead saved successfully!','success');
 await loadLeads();
+
 }catch(err){
 showMessage('crmMessage',err.message||'Could not save lead.');
 }finally{
@@ -437,14 +489,20 @@ button.textContent='Save Customer Lead';
 /* LOAD LEADS */
 async function loadLeads(){
 if(!currentUser)return;
+
 $('leadList').innerHTML='<p>Loading leads...</p>';
 
 try{
-const {data,error}=await sb.from('crm_leads').select('*').order('created_at',{ascending:false});
+const {data,error}=await sb.from('crm_leads')
+.select('*')
+.order('created_at',{ascending:false});
+
 if(error)throw error;
+
 leadsCache=data||[];
 $('totalLeads').textContent='CRM Leads: '+leadsCache.length;
 renderLeads();
+
 }catch(err){
 $('leadList').textContent='Could not load leads: '+err.message;
 }
@@ -458,6 +516,7 @@ const status=$('filterStatus').value;
 const filtered=leadsCache.filter(lead=>{
 const matchesSearch=(lead.customer_name||'').toLowerCase().includes(search)||
 (lead.mobile||'').toLowerCase().includes(search);
+
 return matchesSearch&&(!status||lead.lead_status===status);
 });
 
@@ -472,12 +531,16 @@ const canEdit=currentRole==='super_admin'||
 
 const category=categories.find(c=>c.id===lead.service_category_id);
 const subcategory=subcategories.find(s=>s.id===lead.service_subcategory_id);
-const serviceLabel=category&&subcategory?
-category.category_name+' - '+subcategory.subcategory_name:
-lead.service_required||'-';
+
+const serviceLabel=category&&subcategory
+?category.category_name+' - '+subcategory.subcategory_name
+:lead.service_required||'-';
 
 return `<article class="lead">
-<div class="row"><h3>${escapeHTML(lead.customer_name)}</h3><span class="status">${escapeHTML(prettyStatus(lead.lead_status))}</span></div>
+<div class="row">
+<h3>${escapeHTML(lead.customer_name)}</h3>
+<span class="status">${escapeHTML(prettyStatus(lead.lead_status))}</span>
+</div>
 <p><b>Mobile:</b> ${escapeHTML(lead.mobile)}</p>
 <p><b>Email:</b> ${escapeHTML(lead.email||'-')}</p>
 <p><b>Service:</b> ${escapeHTML(serviceLabel)}</p>
@@ -498,10 +561,15 @@ async function updateLead(id){
 const lead=leadsCache.find(item=>item.id===id);
 if(!lead)return;
 
-const newStatus=prompt('Enter status: new, follow_up, interested, converted, lost',lead.lead_status);
+const newStatus=prompt(
+'Enter status: new, follow_up, interested, converted, lost',
+lead.lead_status
+);
+
 if(newStatus===null)return;
 
 const allowed=['new','follow_up','interested','converted','lost'];
+
 if(!allowed.includes(newStatus.trim())){
 alert('Invalid status.');
 return;
@@ -516,6 +584,7 @@ if(error){
 alert('Update failed: '+error.message);
 return;
 }
+
 alert('Lead status updated.');
 await loadLeads();
 }
@@ -527,26 +596,35 @@ $('serviceCategory').addEventListener('change',updateSubcategories);
 
 async function openCRM(){
 showView('crmView');
+
 try{
 await loadServiceCategories();
 }catch(err){
 showMessage('crmMessage','Could not load service categories: '+err.message);
 }
+
 await loadLeads();
 }
+
 $('openCRM').addEventListener('click',openCRM);
+
 document.querySelectorAll('[data-module="crm"]').forEach(button=>{
 button.addEventListener('click',openCRM);
 });
-$('backDashboard').addEventListener('click',()=>showView('dashboardView'));
+
+$('backDashboard').addEventListener('click',()=>{
+showView('dashboardView');
+});
 
 /* LOGOUT */
 $('logoutButton').addEventListener('click',async()=>{
 const {error}=await sb.auth.signOut();
+
 if(error){
 alert(error.message);
 return;
 }
+
 currentUser=null;
 currentRole=null;
 leadsCache=[];
@@ -562,10 +640,147 @@ showView('recoveryView');
 }
 });
 
-/* INITIAL SESSION */
-try{
-const {data,error}=await sb.auth.getSession();
-if(error)throw error;
 
-const recoveryMode=new URLSearchParams(location.search).get('mode')==='recovery';
+/* INITIAL SESSION */
+try {
+  const { data, error } = await sb.auth.getSession();
+
+  if (error) throw error;
+
+  const recoveryMode =
+    new URLSearchParams(window.location.search).get('mode') === 'recovery';
+
+  if (recoveryMode) {
+    if (data.session) {
+      showView('recoveryView');
+    } else {
+      showView('loginView');
+      showMessage(
+        'loginError',
+        'Recovery link invalid or expired. Request a new link.'
+      );
+    }
+  } else if (data.session) {
+    await checkUser(data.session);
+  } else {
+    showView('loginView');
+  }
+
+} catch (err) {
+  showView('loginView');
+  showMessage(
+    'loginError',
+    err.message || 'Application initialization failed.'
+  );
+}
+
+console.log('VERTEX BIZOS SCRIPT STARTED');
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
   
