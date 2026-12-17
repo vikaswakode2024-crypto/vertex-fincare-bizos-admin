@@ -1,111 +1,162 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#102747">
-<title>Vertex FinCare | BizOS Admin</title>
+<title>Vertex FinCare | BizOS</title>
 
 <style>
-:root{
- --navy:#102747;
- --orange:#F28C28;
- --bg:#f3f6fa;
- --line:#e2e8f0;
- --muted:#718096;
+:root {
+  --navy:#102747;
+  --orange:#F28C28;
+  --bg:#f3f6fa;
+  --white:#fff;
+  --line:#e2e8f0;
+  --muted:#718096;
+  --green:#087443;
+  --red:#b42318;
 }
-*{box-sizing:border-box}
-body{
- margin:0;background:var(--bg);
- font-family:Arial,sans-serif;color:#172235
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  background:var(--bg);
+  color:#172235;
+  font-family:Arial,sans-serif;
 }
-header{
- background:white;padding:14px 18px;
- border-bottom:1px solid var(--line);
- display:flex;justify-content:space-between;
- align-items:center;gap:10px
+header {
+  background:white;
+  padding:13px 18px;
+  border-bottom:1px solid var(--line);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
 }
-.brand{display:flex;gap:12px;align-items:center}
-.logo{
- background:var(--navy);color:white;
- width:46px;height:46px;border-radius:12px;
- display:grid;place-items:center;
- font-weight:bold;font-size:21px
+.brand { display:flex;gap:12px;align-items:center; }
+.logo {
+  width:44px;height:44px;
+  display:grid;place-items:center;
+  border-radius:12px;
+  background:var(--navy);
+  color:white;font-size:21px;font-weight:bold;
 }
-.brand b{color:var(--navy)}
-.brand small{display:block;color:var(--muted);margin-top:4px}
-.pill{
- background:#e6f7ee;color:#087443;
- padding:9px 12px;border-radius:30px;
- font-size:12px;font-weight:bold
+.brand b { color:var(--navy); }
+.brand small {
+  display:block;color:var(--muted);margin-top:4px;
 }
-main{max-width:1050px;margin:32px auto;padding:0 16px}
-.panel{
- background:white;border:1px solid var(--line);
- border-radius:18px;padding:24px;
- box-shadow:0 8px 25px #1027470b
+.pill {
+  background:#e6f7ee;color:var(--green);
+  padding:8px 12px;border-radius:30px;
+  font-size:11px;font-weight:bold;
 }
-.auth{max-width:620px;margin:7vh auto}
-.eyebrow{
- color:var(--orange);font-weight:bold;
- letter-spacing:2px;font-size:12px
+main { max-width:1100px;margin:28px auto;padding:0 15px; }
+.panel {
+  background:white;
+  border:1px solid var(--line);
+  border-radius:16px;
+  padding:22px;
+  box-shadow:0 6px 20px #1027470a;
 }
-h1{color:var(--navy);font-size:30px}
-p{color:var(--muted);line-height:1.55}
-label{display:block;font-weight:bold;margin:18px 0 8px}
-input{
- width:100%;padding:14px;border:1px solid #cbd5e1;
- border-radius:11px;font-size:16px
+.auth { max-width:560px;margin:7vh auto; }
+.eyebrow {
+  color:var(--orange);
+  font-weight:bold;letter-spacing:2px;font-size:12px;
 }
-input:focus{
- outline:2px solid #f28c2860;
- border-color:var(--orange)
+h1 { color:var(--navy);font-size:29px; }
+h2 { color:var(--navy); }
+p { color:var(--muted);line-height:1.5; }
+label { display:block;font-weight:bold;margin:15px 0 7px; }
+input,select,textarea {
+  width:100%;padding:12px;
+  border:1px solid #cbd5e1;
+  border-radius:9px;
+  font-size:15px;background:white;
 }
-button{
- border:0;border-radius:10px;padding:13px 16px;
- font-weight:bold;font-size:15px;cursor:pointer
+textarea { min-height:90px;resize:vertical; }
+input:focus,select:focus,textarea:focus {
+  outline:2px solid #f28c2860;
+  border-color:var(--orange);
 }
-button:disabled{opacity:.55;cursor:not-allowed}
-.primary{
- background:var(--navy);color:white;
- width:100%;margin-top:20px
+button {
+  border:0;border-radius:9px;
+  padding:12px 15px;
+  font-weight:bold;font-size:14px;
+  cursor:pointer;
 }
-.secondary{background:#edf2f7;color:var(--navy)}
-.link{
- background:none;color:#1767a7;
- text-decoration:underline;padding:12px 0
+button:disabled { opacity:.5;cursor:not-allowed; }
+.primary { background:var(--navy);color:white; }
+.secondary { background:#edf2f7;color:var(--navy); }
+.orange { background:var(--orange);color:white; }
+.danger { background:#fff0ef;color:var(--red); }
+.full { width:100%;margin-top:18px; }
+.link {
+  background:none;color:#1767a7;
+  text-decoration:underline;padding:12px 0;
 }
-.notice{
- display:none;padding:12px;border-radius:10px;
- margin-top:14px;overflow-wrap:anywhere
+.notice {
+  display:none;padding:12px;
+  border-radius:9px;margin-top:13px;
+  overflow-wrap:anywhere;font-size:14px;
 }
-.error{background:#fff0ef;color:#b42318}
-.success{background:#e8f7ee;color:#087443}
-.hidden{display:none!important}
-.row{
- display:flex;justify-content:space-between;
- align-items:center;gap:14px;flex-wrap:wrap
+.error { background:#fff0ef;color:var(--red); }
+.success { background:#e8f7ee;color:var(--green); }
+.hidden { display:none!important; }
+.row {
+  display:flex;justify-content:space-between;
+  align-items:center;gap:12px;flex-wrap:wrap;
 }
-.grid{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
- gap:14px;margin-top:18px
+.grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:13px;margin-top:18px;
 }
-.tile{
- background:white;border:1px solid var(--line);
- border-radius:14px;padding:18px;min-height:110px
+.tile {
+  background:white;border:1px solid var(--line);
+  border-radius:13px;padding:18px;
 }
-.tile b{display:block;color:var(--navy);margin:9px 0 5px}
-.tile small{color:var(--muted)}
-footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
-@media(max-width:620px){
- .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .auth{margin:25px auto}
- .panel{padding:19px}
+.tile b { display:block;color:var(--navy);margin:8px 0; }
+.tile small { color:var(--muted); }
+.tile button { margin-top:10px; }
+.toolbar {
+  display:grid;
+  grid-template-columns:1fr 190px;
+  gap:10px;margin:18px 0;
 }
-@media(max-width:360px){
- .grid{grid-template-columns:1fr}
- h1{font-size:25px}
+.formgrid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:0 14px;
+}
+.lead {
+  background:white;border:1px solid var(--line);
+  border-radius:12px;padding:16px;margin-top:12px;
+}
+.lead h3 { margin:0 0 8px;color:var(--navy); }
+.lead p { margin:5px 0;font-size:14px; }
+.status {
+  display:inline-block;
+  padding:5px 9px;border-radius:20px;
+  background:#edf2f7;font-size:11px;
+  font-weight:bold;
+}
+.muted { color:var(--muted);font-size:12px; }
+.actions { display:flex;gap:8px;flex-wrap:wrap;margin-top:12px; }
+footer {
+  text-align:center;color:var(--muted);
+  font-size:12px;padding:25px;
+}
+@media(max-width:650px) {
+  main { margin:20px auto; }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .formgrid { grid-template-columns:1fr; }
+  .toolbar { grid-template-columns:1fr; }
+  .panel { padding:17px; }
+  h1 { font-size:25px; }
+}
+@media(max-width:360px) {
+  .grid { grid-template-columns:1fr; }
 }
 </style>
 </head>
@@ -113,117 +164,218 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 <body>
 
 <header>
- <div class="brand">
-  <div class="logo">V</div>
-  <div>
-   <b>VERTEX FINCARE</b>
-   <small>Business Operating System</small>
+  <div class="brand">
+    <div class="logo">V</div>
+    <div>
+      <b>VERTEX FINCARE</b>
+      <small>Business Operating System</small>
+    </div>
   </div>
- </div>
- <span class="pill">ADMIN PORTAL</span>
+  <span class="pill">BIZOS PORTAL</span>
 </header>
 
 <main>
 
 <!-- LOGIN -->
 <section id="loginView" class="panel auth">
- <div class="eyebrow">SECURE ADMIN PORTAL</div>
- <h1>Super Admin Login</h1>
- <p>Sign in using your authorized administrator account.</p>
+  <div class="eyebrow">SECURE ADMIN PORTAL</div>
+  <h1>Vertex FinCare Login</h1>
+  <p>Sign in using your authorized account.</p>
 
- <form id="loginForm">
-  <label for="email">Admin Email</label>
-  <input id="email" type="email"
-   autocomplete="username"
-   value="vikaswakode2024@gmail.com" required>
+  <form id="loginForm">
+    <label>Email Address</label>
+    <input id="email" type="email"
+      value="vikaswakode2024@gmail.com"
+      autocomplete="username" required>
 
-  <label for="password">Password</label>
-  <input id="password" type="password"
-   autocomplete="current-password" required>
+    <label>Password</label>
+    <input id="password" type="password"
+      autocomplete="current-password" required>
 
-  <button class="primary" id="loginButton">
-   Sign in securely
+    <button class="primary full" id="loginButton">
+      Sign in securely
+    </button>
+  </form>
+
+  <button class="link" id="forgotButton" type="button">
+    Forgot password? Send reset link
   </button>
- </form>
 
- <button class="link" id="forgotButton" type="button">
-  Forgot password? Send reset link
- </button>
-
- <div id="loginError" class="notice error"></div>
- <div id="loginSuccess" class="notice success"></div>
-
- <p style="font-size:12px">
-  Access is restricted to authorized super_admin accounts.
-  Never share your password or recovery link.
- </p>
+  <div id="loginError" class="notice error"></div>
+  <div id="loginSuccess" class="notice success"></div>
 </section>
 
 <!-- PASSWORD RECOVERY -->
 <section id="recoveryView" class="panel auth hidden">
- <div class="eyebrow">ACCOUNT RECOVERY</div>
- <h1>Create New Password</h1>
- <p>Enter and confirm your new password.</p>
+  <div class="eyebrow">ACCOUNT RECOVERY</div>
+  <h1>Create New Password</h1>
 
- <form id="recoveryForm">
-  <label for="newPassword">New Password</label>
-  <input id="newPassword" type="password"
-   minlength="8" autocomplete="new-password" required>
+  <form id="recoveryForm">
+    <label>New Password</label>
+    <input id="newPassword" type="password"
+      minlength="8" required>
 
-  <label for="confirmPassword">Confirm Password</label>
-  <input id="confirmPassword" type="password"
-   minlength="8" autocomplete="new-password" required>
+    <label>Confirm Password</label>
+    <input id="confirmPassword" type="password"
+      minlength="8" required>
 
-  <button class="primary" id="updateButton">
-   Update Password
-  </button>
- </form>
-
- <div id="recoveryError" class="notice error"></div>
- <div id="recoverySuccess" class="notice success"></div>
+    <button class="primary full" id="updateButton">
+      Update Password
+    </button>
+  </form>
+  <div id="recoveryError" class="notice error"></div>
 </section>
 
-<!-- ADMIN DASHBOARD -->
+<!-- DASHBOARD -->
 <section id="dashboardView" class="hidden">
 
- <div class="row">
-  <div>
-   <div class="eyebrow">CONTROL CENTER</div>
-   <h1>Admin Dashboard</h1>
-   <p id="signedInAs"></p>
+  <div class="row">
+    <div>
+      <div class="eyebrow">CONTROL CENTER</div>
+      <h1>BizOS Dashboard</h1>
+      <p id="signedInAs"></p>
+      <span id="roleBadge" class="pill"></span>
+    </div>
+    <button id="logoutButton" class="secondary">Logout</button>
   </div>
-  <button id="logoutButton" class="secondary">Logout</button>
- </div>
 
- <div class="panel">
-  <h2 style="color:var(--navy)">
-   Welcome to Vertex FinCare BizOS
-  </h2>
-  <p>
-   Super Admin Control Panel.
-   Database modules will be connected in the next development phase.
-  </p>
-  <span class="pill">SUPER ADMIN VERIFIED</span>
- </div>
+  <div class="panel">
+    <h2>Welcome to Vertex FinCare BizOS</h2>
+    <p>Your business operations workspace.</p>
+    <div class="row">
+      <b id="totalLeads">CRM Leads: 0</b>
+      <button class="primary" id="openCRM">Open CRM</button>
+    </div>
+  </div>
 
- <div class="grid">
-  <div class="tile">👥<b>CRM</b><small>Customer and Lead Management</small></div>
-  <div class="tile">💳<b>Loan Management</b><small>Applications and Lenders</small></div>
-  <div class="tile">🛡️<b>Insurance</b><small>Policies and Renewals</small></div>
-  <div class="tile">🏦<b>Banking BC</b><small>CSP Operations</small></div>
-  <div class="tile">🏛️<b>Government Schemes</b><small>Eligibility and Tracking</small></div>
-  <div class="tile">📋<b>Tasks & Follow-ups</b><small>Team Activity</small></div>
-  <div class="tile">📁<b>Documents</b><small>Document Records</small></div>
-  <div class="tile">₹<b>Income & Expenses</b><small>Financial Records</small></div>
-  <div class="tile">📊<b>Reports</b><small>Business Analytics</small></div>
-  <div class="tile">🏢<b>Business Registration</b><small>Registration Tracking</small></div>
- </div>
+  <div class="grid">
+    <div class="tile">👥<b>CRM</b><small>Customer and Lead Management</small>
+      <button class="secondary" data-module="crm">Open</button>
+    </div>
+    <div class="tile">💳<b>Loan Management</b><small>Applications and Lenders</small></div>
+    <div class="tile">🛡️<b>Insurance</b><small>Policies and Renewals</small></div>
+    <div class="tile">🏦<b>Banking BC</b><small>CSP Operations</small></div>
+    <div class="tile">🏛️<b>Government Schemes</b><small>Eligibility and Tracking</small></div>
+    <div class="tile">📋<b>Tasks & Follow-ups</b><small>Team Activity</small></div>
+    <div class="tile">📁<b>Documents</b><small>Document Records</small></div>
+    <div class="tile">₹<b>Income & Expenses</b><small>Financial Records</small></div>
+    <div class="tile">📊<b>Reports</b><small>Business Analytics</small></div>
+    <div class="tile">🏢<b>Business Registration</b><small>Registration Tracking</small></div>
+  </div>
+</section>
+
+<!-- CRM -->
+<section id="crmView" class="hidden">
+
+  <div class="row">
+    <div>
+      <div class="eyebrow">CUSTOMER MANAGEMENT</div>
+      <h1>CRM – Leads</h1>
+      <p>Manage customers and follow-ups.</p>
+    </div>
+    <button class="secondary" id="backDashboard">← Dashboard</button>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <h2>Add New Lead</h2>
+      <span class="pill">CRM MODULE</span>
+    </div>
+
+    <form id="leadForm">
+      <div class="formgrid">
+
+        <div>
+          <label>Customer Name *</label>
+          <input id="customerName" required maxlength="120">
+        </div>
+
+        <div>
+          <label>Mobile Number *</label>
+          <input id="mobile" type="tel"
+            required maxlength="15"
+            pattern="[0-9+ -]{10,15}">
+        </div>
+
+        <div>
+          <label>Email</label>
+          <input id="customerEmail" type="email">
+        </div>
+
+        <div>
+          <label>Service Required *</label>
+          <select id="serviceRequired" required>
+            <option value="">Select Service</option>
+            <option>Personal Loan</option>
+            <option>Business Loan</option>
+            <option>Mortgage Loan</option>
+            <option>Vehicle Loan</option>
+            <option>Insurance</option>
+            <option>Banking BC</option>
+            <option>Government Scheme</option>
+            <option>Business Registration</option>
+            <option>Other</option>
+          </select>
+        </div>
+
+        <div>
+          <label>Lead Status</label>
+          <select id="leadStatus">
+            <option value="new">New</option>
+            <option value="follow_up">Follow-up</option>
+            <option value="interested">Interested</option>
+            <option value="converted">Converted</option>
+            <option value="lost">Lost</option>
+          </select>
+        </div>
+
+        <div>
+          <label>Next Follow-up Date</label>
+          <input id="followUpDate" type="date">
+        </div>
+
+      </div>
+
+      <label>Notes</label>
+      <textarea id="leadNotes"
+        placeholder="Customer requirements and discussion notes"></textarea>
+
+      <button class="primary full" id="saveLeadButton">
+        Save Customer Lead
+      </button>
+    </form>
+
+    <div id="crmMessage" class="notice"></div>
+  </div>
+
+  <div class="panel" style="margin-top:18px">
+    <h2>Customer Leads</h2>
+
+    <div class="toolbar">
+      <input id="searchLeads"
+        placeholder="Search name or mobile...">
+
+      <select id="filterStatus">
+        <option value="">All Statuses</option>
+        <option value="new">New</option>
+        <option value="follow_up">Follow-up</option>
+        <option value="interested">Interested</option>
+        <option value="converted">Converted</option>
+        <option value="lost">Lost</option>
+      </select>
+    </div>
+
+    <div id="leadList">
+      <p>Loading leads...</p>
+    </div>
+  </div>
+
 </section>
 
 </main>
 
 <footer>
- Vertex FinCare BizOS | Secure Administration Portal
+  Vertex FinCare BizOS | Secure Business Operating System
 </footer>
 
 <script type="module">
@@ -231,373 +383,470 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 import { createClient }
 from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-/* =====================================
-   SUPABASE CONFIGURATION
-===================================== */
+/* SUPABASE CONFIG */
 
 const SUPABASE_URL =
- 'https://finpsqrhempovnlsskem.supabase.co';
+  'https://finpsqrhempovnlsskem.supabase.co';
 
 const SUPABASE_PUBLISHABLE_KEY =
- 'sb_publishable_Frg4fVkkByNm4PdCQEtBpQ_hIcu7Wbf';
+  'sb_publishable_Frg4fVkkByNm4PdCQEtBpQ_hIcu7Wbf';
 
 const LIVE_URL =
- 'https://vikaswakode2024-crypto.github.io/vertex-fincare-bizos-admin/';
+  'https://vikaswakode2024-crypto.github.io/vertex-fincare-bizos-admin/';
 
-/* =====================================
-   INITIALIZATION
-===================================== */
+const sb = createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY,
+  {
+    auth: {
+      persistSession:true,
+      autoRefreshToken:true,
+      detectSessionInUrl:true,
+      flowType:'implicit'
+    }
+  }
+);
 
 const $ = id => document.getElementById(id);
 
 const views = [
- 'loginView',
- 'recoveryView',
- 'dashboardView'
+  'loginView',
+  'recoveryView',
+  'dashboardView',
+  'crmView'
 ];
 
-function showView(id){
- views.forEach(v =>
-  $(v).classList.toggle('hidden',v!==id)
- );
-}
-
-function message(id,text){
- $(id).textContent=text;
- $(id).style.display='block';
-}
-
-function clearMessages(){
- [
-  'loginError',
-  'loginSuccess',
-  'recoveryError',
-  'recoverySuccess'
- ].forEach(id=>{
-  $(id).textContent='';
-  $(id).style.display='none';
- });
-}
-
-if(
- !SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_')
-){
- message(
-  'loginError',
-  'Setup required: Add your Supabase Publishable Key.'
- );
- throw new Error('Supabase Publishable Key missing');
-}
-
-const sb = createClient(
- SUPABASE_URL,
- SUPABASE_PUBLISHABLE_KEY,
- {
-  auth:{
-   persistSession:true,
-   autoRefreshToken:true,
-   detectSessionInUrl:true,
-   flowType:'implicit'
-  }
- }
-);
-
-/* =====================================
-   ADMIN ROLE VERIFICATION
-===================================== */
-
+let currentUser = null;
+let currentRole = null;
+let leadsCache = [];
 let recoveryMode =
- new URLSearchParams(location.search).get('mode')
- === 'recovery';
+  new URLSearchParams(location.search).get('mode') === 'recovery';
 
-let authCheckRunning = false;
-
-async function checkAdmin(session){
-
- if(!session?.user){
-  showView('loginView');
-  return;
- }
-
- const {data,error} = await sb.rpc(
-  'has_role',
-  {_role_key:'super_admin'}
- );
-
- if(error){
-  console.error('Role verification:',error);
-  await sb.auth.signOut();
-  showView('loginView');
-  message(
-   'loginError',
-   'Admin verification failed. Check the has_role SQL function.'
+function showView(id) {
+  views.forEach(v =>
+    $(v).classList.toggle('hidden',v !== id)
   );
-  return;
- }
-
- if(data !== true){
-  await sb.auth.signOut();
-  showView('loginView');
-  message(
-   'loginError',
-   'Access denied. Super Admin role is not assigned.'
-  );
-  return;
- }
-
- $('signedInAs').textContent =
-  'Signed in as '+session.user.email;
-
- showView('dashboardView');
 }
 
-/* =====================================
-   LOGIN
-===================================== */
+function showMessage(id,text,type='error') {
+  const el = $(id);
+  el.textContent = text;
+  el.className = 'notice '+type;
+  el.style.display = 'block';
+}
 
-$('loginForm').addEventListener('submit',async e=>{
-
- e.preventDefault();
- clearMessages();
-
- const button=$('loginButton');
- button.disabled=true;
- button.textContent='Signing in...';
-
- try{
-
-  const {data,error}=await sb.auth.signInWithPassword({
-   email:$('email').value.trim(),
-   password:$('password').value
+function clearMessages() {
+  [
+    'loginError',
+    'loginSuccess',
+    'recoveryError',
+    'crmMessage'
+  ].forEach(id => {
+    $(id).textContent = '';
+    $(id).style.display = 'none';
   });
+}
 
-  if(error) throw error;
+function escapeHTML(value='') {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
+  })[char]);
+}
 
-  await checkAdmin(data.session);
+function prettyStatus(status) {
+  return {
+    new:'New',
+    follow_up:'Follow-up',
+    interested:'Interested',
+    converted:'Converted',
+    lost:'Lost'
+  }[status] || status;
+}
 
- }catch(err){
+/* ROLE VERIFICATION */
 
-  message('loginError',err.message||'Login failed');
+async function checkUser(session) {
 
- }finally{
-
-  button.disabled=false;
-  button.textContent='Sign in securely';
-
- }
-
-});
-
-/* =====================================
-   FORGOT PASSWORD
-===================================== */
-
-$('forgotButton').addEventListener('click',async()=>{
-
- clearMessages();
-
- const email=$('email').value.trim();
-
- if(!email){
-  message('loginError','Enter your registered email first.');
-  return;
- }
-
- const button=$('forgotButton');
- button.disabled=true;
-
- try{
-
-  const {error}=await sb.auth.resetPasswordForEmail(
-   email,
-   {
-    redirectTo:LIVE_URL+'?mode=recovery'
-   }
-  );
-
-  if(error) throw error;
-
-  message(
-   'loginSuccess',
-   'If the account exists, a recovery email has been sent. Check Inbox and Spam.'
-  );
-
- }catch(err){
-
-  message('loginError',err.message||'Reset email failed');
-
- }finally{
-
-  button.disabled=false;
-
- }
-
-});
-
-/* =====================================
-   PASSWORD RECOVERY
-===================================== */
-
-$('recoveryForm').addEventListener('submit',async e=>{
-
- e.preventDefault();
- clearMessages();
-
- const password=$('newPassword').value;
- const confirm=$('confirmPassword').value;
-
- if(password.length<8){
-  message('recoveryError','Minimum 8 characters required.');
-  return;
- }
-
- if(password!==confirm){
-  message('recoveryError','Passwords do not match.');
-  return;
- }
-
- const button=$('updateButton');
- button.disabled=true;
- button.textContent='Updating...';
-
- try{
-
-  const {data,error:sessionError}=await sb.auth.getSession();
-
-  if(sessionError) throw sessionError;
-
-  if(!data.session){
-   throw new Error(
-    'Recovery session expired. Request a new reset link.'
-   );
+  if (!session?.user) {
+    currentUser = null;
+    currentRole = null;
+    showView('loginView');
+    return;
   }
 
-  const {error}=await sb.auth.updateUser({
-   password:password
-  });
+  currentUser = session.user;
 
-  if(error) throw error;
-
-  await sb.auth.signOut();
-
-  $('recoveryForm').reset();
-
-  recoveryMode=false;
-
-  history.replaceState(
-   {},
-   document.title,
-   LIVE_URL
+  const {data:admin,error:adminError} = await sb.rpc(
+    'crm_user_has_role',
+    {check_role:'super_admin'}
   );
 
-  showView('loginView');
+  if (adminError) throw adminError;
 
-  message(
-   'loginSuccess',
-   'Password updated successfully. Sign in with your new password.'
-  );
+  if (admin === true) {
+    currentRole = 'super_admin';
+  } else {
 
- }catch(err){
+    const {data:partner,error:partnerError} = await sb.rpc(
+      'crm_user_has_role',
+      {check_role:'partner'}
+    );
 
-  message(
-   'recoveryError',
-   err.message||'Password update failed.'
-  );
+    if (partnerError) throw partnerError;
 
- }finally{
+    if (partner !== true) {
+      await sb.auth.signOut();
+      currentUser = null;
+      currentRole = null;
+      throw new Error('Access denied. No authorized role found.');
+    }
 
-  button.disabled=false;
-  button.textContent='Update Password';
+    currentRole = 'partner';
+  }
 
- }
+  $('signedInAs').textContent =
+    'Signed in as '+currentUser.email;
 
-});
+  $('roleBadge').textContent =
+    currentRole === 'super_admin'
+      ? 'SUPER ADMIN'
+      : 'BUSINESS PARTNER';
 
-/* =====================================
-   LOGOUT
-===================================== */
-
-$('logoutButton').addEventListener('click',async()=>{
-
- const {error}=await sb.auth.signOut();
-
- if(error){
-  alert(error.message);
-  return;
- }
-
- $('password').value='';
- clearMessages();
- showView('loginView');
-
-});
-
-/* =====================================
-   AUTH STATE
-===================================== */
-
-sb.auth.onAuthStateChange((event,session)=>{
-
- if(event==='PASSWORD_RECOVERY'){
-  recoveryMode=true;
-  showView('recoveryView');
-  return;
- }
-
- if(event==='SIGNED_OUT'){
-  if(!recoveryMode) showView('loginView');
-  return;
- }
-
- if(
-  event==='SIGNED_IN' &&
-  !recoveryMode &&
-  !authCheckRunning
- ){
-
-  authCheckRunning=true;
-
-  setTimeout(async()=>{
-   try{
-    await checkAdmin(session);
-   }finally{
-    authCheckRunning=false;
-   }
-  },0);
-
- }
-
-});
-
-/* =====================================
-   INITIAL SESSION CHECK
-===================================== */
-
-const {data,error}=await sb.auth.getSession();
-
-if(error){
-
- showView('loginView');
- message('loginError',error.message);
-
-}else if(recoveryMode){
-
- if(data.session){
-  showView('recoveryView');
- }else{
-  showView('loginView');
-  message(
-   'loginError',
-   'Recovery link invalid or expired. Request a new link.'
-  );
- }
-
-}else{
-
- await checkAdmin(data.session);
-
+  showView('dashboardView');
+  await loadLeads();
 }
 
-</script>
-</body>
-</html>
+/* LOGIN */
+
+$('loginForm').addEventListener('submit',async e => {
+
+  e.preventDefault();
+  clearMessages();
+
+  const button = $('loginButton');
+  button.disabled = true;
+  button.textContent = 'Signing in...';
+
+  try {
+
+    const {data,error} = await sb.auth.signInWithPassword({
+      email:$('email').value.trim(),
+      password:$('password').value
+    });
+
+    if (error) throw error;
+
+    await checkUser(data.session);
+
+  } catch(err) {
+
+    showMessage('loginError',err.message);
+
+  } finally {
+
+    button.disabled = false;
+    button.textContent = 'Sign in securely';
+
+  }
+});
+
+/* FORGOT PASSWORD */
+
+$('forgotButton').addEventListener('click',async () => {
+
+  clearMessages();
+
+  const email = $('email').value.trim();
+
+  if (!email) {
+    showMessage('loginError','Enter your registered email.');
+    return;
+  }
+
+  try {
+
+    const {error} = await sb.auth.resetPasswordForEmail(
+      email,
+      {redirectTo:LIVE_URL+'?mode=recovery'}
+    );
+
+    if (error) throw error;
+
+    showMessage(
+      'loginSuccess',
+      'If the account exists, a recovery email has been sent.',
+      'success'
+    );
+
+  } catch(err) {
+    showMessage('loginError',err.message);
+  }
+});
+
+/* PASSWORD RECOVERY */
+
+$('recoveryForm').addEventListener('submit',async e => {
+
+  e.preventDefault();
+
+  const password = $('newPassword').value;
+  const confirm = $('confirmPassword').value;
+
+  if (password.length < 8) {
+    showMessage('recoveryError','Minimum 8 characters required.');
+    return;
+  }
+
+  if (password !== confirm) {
+    showMessage('recoveryError','Passwords do not match.');
+    return;
+  }
+
+  const button = $('updateButton');
+  button.disabled = true;
+
+  try {
+
+    const {data,error:sessionError} = await sb.auth.getSession();
+
+    if (sessionError) throw sessionError;
+    if (!data.session) throw new Error('Recovery session expired.');
+
+    const {error} = await sb.auth.updateUser({password});
+
+    if (error) throw error;
+
+    await sb.auth.signOut();
+
+    recoveryMode = false;
+    history.replaceState({},document.title,LIVE_URL);
+
+    $('recoveryForm').reset();
+    showView('loginView');
+
+    showMessage(
+      'loginSuccess',
+      'Password updated. Please sign in.',
+      'success'
+    );
+
+  } catch(err) {
+    showMessage('recoveryError',err.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+/* CRM: ADD LEAD */
+
+$('leadForm').addEventListener('submit',async e => {
+
+  e.preventDefault();
+
+  if (!currentUser) return;
+
+  const button = $('saveLeadButton');
+  button.disabled = true;
+  button.textContent = 'Saving...';
+
+  try {
+
+    const lead = {
+      customer_name:$('customerName').value.trim(),
+      mobile:$('mobile').value.trim(),
+      email:$('customerEmail').value.trim() || null,
+      service_required:$('serviceRequired').value,
+      lead_status:$('leadStatus').value,
+      next_follow_up:$('followUpDate').value || null,
+      assigned_to:currentUser.id,
+      created_by:currentUser.id,
+      notes:$('leadNotes').value.trim() || null
+    };
+
+    const {error} = await sb
+      .from('crm_leads')
+      .insert(lead);
+
+    if (error) throw error;
+
+    $('leadForm').reset();
+
+    showMessage(
+      'crmMessage',
+      'Customer lead saved successfully!',
+      'success'
+    );
+
+    await loadLeads();
+
+  } catch(err) {
+
+    showMessage('crmMessage',err.message);
+
+  } finally {
+
+    button.disabled = false;
+    button.textContent = 'Save Customer Lead';
+
+  }
+});
+
+/* CRM: LOAD LEADS */
+
+async function loadLeads() {
+
+  if (!currentUser) return;
+
+  $('leadList').innerHTML = '<p>Loading leads...</p>';
+
+  try {
+
+    let query = sb
+      .from('crm_leads')
+      .select('*')
+      .order('created_at',{ascending:false});
+
+    // Partner RLS limits rows to assigned leads.
+    // Super Admin RLS permits all CRM rows.
+
+    const {data,error} = await query;
+
+    if (error) throw error;
+
+    leadsCache = data || [];
+
+    $('totalLeads').textContent =
+      'CRM Leads: '+leadsCache.length;
+
+    renderLeads();
+
+  } catch(err) {
+
+    $('leadList').innerHTML =
+      '<p class="error">Could not load leads: '+
+      escapeHTML(err.message)+'</p>';
+
+  }
+}
+
+/* CRM: RENDER LEADS */
+
+function renderLeads() {
+
+  const search = $('searchLeads').value.trim().toLowerCase();
+  const status = $('filterStatus').value;
+
+  const filtered = leadsCache.filter(lead => {
+
+    const matchesSearch =
+      (lead.customer_name || '').toLowerCase().includes(search) ||
+      (lead.mobile || '').toLowerCase().includes(search);
+
+    const matchesStatus =
+      !status || lead.lead_status === status;
+
+    return matchesSearch && matchesStatus;
+  });
+
+  if (!filtered.length) {
+    $('leadList').innerHTML =
+      '<p>No matching customer leads found.</p>';
+    return;
+  }
+
+  $('leadList').innerHTML = filtered.map(lead => {
+
+    const date = lead.next_follow_up
+      ? escapeHTML(lead.next_follow_up)
+      : 'Not scheduled';
+
+    const canEdit =
+      currentRole === 'super_admin' ||
+      (
+        lead.assigned_to === currentUser.id &&
+        lead.created_by === currentUser.id
+      );
+
+    return `
+      <article class="lead">
+        <div class="row">
+          <h3>${escapeHTML(lead.customer_name)}</h3>
+          <span class="status">${escapeHTML(prettyStatus(lead.lead_status))}</span>
+        </div>
+
+        <p><b>Mobile:</b> ${escapeHTML(lead.mobile)}</p>
+        <p><b>Email:</b> ${escapeHTML(lead.email || '-')}</p>
+        <p><b>Service:</b> ${escapeHTML(lead.service_required)}</p>
+        <p><b>Next Follow-up:</b> ${date}</p>
+        <p><b>Notes:</b> ${escapeHTML(lead.notes || '-')}</p>
+
+        ${canEdit ? `
+          <div class="actions">
+            <button class="secondary"
+              data-edit="${escapeHTML(lead.id)}">
+              Update Status
+            </button>
+          </div>
+        ` : ''}
+
+        <p class="muted">Created: ${
+          escapeHTML(new Date(lead.created_at).toLocaleDateString())
+        }</p>
+      </article>
+    `;
+  }).join('');
+
+  document.querySelectorAll('[data-edit]').forEach(button => {
+    button.addEventListener('click',() => {
+      updateLead(button.dataset.edit);
+    });
+  });
+}
+
+/* CRM: UPDATE LEAD STATUS */
+
+async function updateLead(id) {
+
+  const lead = leadsCache.find(item => item.id === id);
+  if (!lead) return;
+
+  const newStatus = prompt(
+    'Enter status: new, follow_up, interested, converted, lost',
+    lead.lead_status
+  );
+
+  if (newStatus === null) return;
+
+  const allowed = [
+    'new','follow_up','interested','converted','lost'
+  ];
+
+  if (!allowed.includes(newStatus.trim())) {
+    alert('Invalid status.');
+    return;
+  }
+
+  const {error} = await sb
+    .from('crm_leads')
+    .update({
+      lead_status:newStatus.trim(),
+      updated_at:new Date().toISOString()
+    })
+    .eq('id',id);
+
+  if (error) {
+    alert('Update failed: '+error.message);
+    return;
+  }
+
+  alert('Lead status updated.');
+  await loadLeads();
+}
+
+/* SEARCH AND FILTER */
+
+$('searchLeads').addEventListener('input',rend
