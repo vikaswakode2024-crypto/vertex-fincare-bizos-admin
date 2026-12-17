@@ -1,145 +1,113 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#102747">
-  <title>Vertex FinCare | Super Admin</title>
-  <style>
-    :root{--navy:#102747;--orange:#F28C28;--bg:#f4f6fa;--ink:#172235;--muted:#68758a;--line:#e4e9f0;--white:#fff}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-    .top{background:#fff;border-bottom:1px solid var(--line);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-    .brand{display:flex;align-items:center;gap:11px}.mark{width:40px;height:40px;border-radius:12px;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800}
-    .brand b{display:block;color:var(--navy);letter-spacing:.3px}.brand small{color:var(--muted)}
-    .pill{font-size:12px;color:#146c43;background:#e7f6ee;border:1px solid #c7ebd6;padding:5px 9px;border-radius:30px;font-weight:700}
-    main{max-width:1050px;margin:28px auto;padding:0 16px}.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 8px 28px rgba(16,39,71,.05)}
-    .login{max-width:440px;margin:8vh auto}.eyebrow{color:var(--orange);font-size:12px;font-weight:800;letter-spacing:1.5px}
-    h1{font-size:25px;margin:8px 0;color:var(--navy)}p{color:var(--muted);line-height:1.5}
-    label{display:block;font-size:13px;font-weight:700;margin:16px 0 7px}
-    input{width:100%;padding:13px 14px;border:1px solid #cfd7e2;border-radius:10px;font:inherit;background:#fff}
-    input:focus{outline:3px solid #fce5ce;border-color:var(--orange)}
-    button{border:0;border-radius:10px;padding:13px 16px;font:700 14px system-ui;cursor:pointer}
-    .primary{background:var(--navy);color:#fff;width:100%;margin-top:18px}.primary:disabled{opacity:.6;cursor:wait}
-    .secondary{background:#eef2f7;color:var(--navy)}.error{color:#b42318;background:#fff0ef;border:1px solid #ffd2ce;padding:11px;border-radius:9px;margin-top:14px;display:none}
-    .notice{font-size:12px;color:var(--muted);margin-top:16px}.dashhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
-    .tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;min-height:112px}
-    .tile strong{display:block;color:var(--navy);margin:8px 0 4px}.tile span{font-size:13px;color:var(--muted)}
-    .icon{font-size:22px}.welcome{margin-top:18px}
-    .hidden{display:none!important}
-    @media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:18px}.top{padding:13px 15px}main{margin:18px auto}}
-    @media(max-width:390px){.grid{grid-template-columns:1fr}}
-  </style>
-</head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102747"><title>Vertex FinCare | BizOS Admin</title>
+<style>
+:root{--n:#102747;--o:#F28C28;--bg:#f3f6fa;--line:#e2e8f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:#172235}
+header{background:#fff;padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;gap:12px;align-items:center}.logo{background:var(--n);color:white;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-weight:bold;font-size:21px}
+.brand b{color:var(--n)}.brand small{display:block;color:#718096;margin-top:4px}.pill{background:#e6f7ee;color:#087443;padding:9px 12px;border-radius:30px;font-size:12px;font-weight:bold}
+main{max-width:1050px;margin:32px auto;padding:0 16px}.panel{background:white;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 8px 25px #1027470b}
+.auth{max-width:620px;margin:7vh auto}.eyebrow{color:var(--o);font-weight:bold;letter-spacing:2px;font-size:12px}h1{color:var(--n);font-size:30px}p{color:#718096;line-height:1.55}
+label{display:block;font-weight:bold;margin:18px 0 8px}input{width:100%;padding:14px;border:1px solid #cbd5e1;border-radius:11px;font-size:16px}
+button{border:0;border-radius:10px;padding:13px 16px;font-weight:bold;font-size:15px;cursor:pointer}button:disabled{opacity:.55}.primary{background:var(--n);color:white;width:100%;margin-top:20px}.secondary{background:#edf2f7;color:var(--n)}.link{background:none;color:#1767a7;text-decoration:underline;padding:12px 0}
+.notice{display:none;padding:12px;border-radius:10px;margin-top:14px;overflow-wrap:anywhere}.error{background:#fff0ef;color:#b42318}.success{background:#e8f7ee;color:#087443}
+.hidden{display:none!important}.row{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;min-height:110px}.tile b{display:block;color:var(--n);margin:9px 0 5px}.tile small{color:#718096}
+@media(max-width:620px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.auth{margin:25px auto}.panel{padding:19px}}@media(max-width:360px){.grid{grid-template-columns:1fr}}
+</style></head>
 <body>
-  <header class="top">
-    <div class="brand"><div class="mark">V</div><div><b>VERTEX FINCARE</b><small>Business Operating System</small></div></div>
-    <span class="pill">SUPER ADMIN</span>
-  </header>
+<header><div class="brand"><div class="logo">V</div><div><b>VERTEX FINCARE</b><small>Business Operating System</small></div></div><span class="pill">ADMIN PORTAL</span></header>
+<main>
+<section id="loginView" class="panel auth">
+<div class="eyebrow">SECURE ADMIN PORTAL</div><h1>Super Admin Login</h1><p>Sign in using your authorized administrator account.</p>
+<form id="loginForm"><label for="email">Admin email</label><input id="email" type="email" autocomplete="username" value="vikaswakode2024@gmail.com" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<button class="primary" id="loginButton">Sign in securely</button></form>
+<button class="link" id="forgotButton" type="button">Forgot password? Send reset link</button>
+<div id="loginError" class="notice error"></div><div id="loginSuccess" class="notice success"></div>
+<p style="font-size:12px">Only accounts assigned the <b>super_admin</b> role can access this portal. Never share your password or recovery link.</p>
+</section>
+<section id="recoveryView" class="panel auth hidden"><div class="eyebrow">ACCOUNT RECOVERY</div><h1>Create a new password</h1><p>Use at least 8 characters.</p>
+<form id="recoveryForm"><label for="newPassword">New password</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required>
+<label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required>
+<button class="primary" id="updateButton">Update password</button></form>
+<div id="recoveryError" class="notice error"></div><div id="recoverySuccess" class="notice success"></div></section>
+<section id="dashboardView" class="hidden"><div class="row"><div><div class="eyebrow">CONTROL CENTER</div><h1>Admin Dashboard</h1><p id="signedInAs"></p></div><button id="logoutButton" class="secondary">Logout</button></div>
+<div class="panel"><h2 style="color:var(--n)">Welcome to Vertex FinCare BizOS</h2><p>These are module entry points for the next development phase. They are not yet connected to database records.</p></div>
+<div class="grid">
+<div class="tile">👥<b>CRM</b><small>Customer and lead management</small></div><div class="tile">💳<b>Loan Management</b><small>Applications and lenders</small></div><div class="tile">🛡️<b>Insurance</b><small>Policies and renewals</small></div>
+<div class="tile">🏦<b>Banking BC</b><small>CSP operations</small></div><div class="tile">🏛️<b>Government Schemes</b><small>Eligibility and tracking</small></div><div class="tile">📋<b>Tasks & Follow-ups</b><small>Team activity</small></div>
+<div class="tile">📁<b>Documents</b><small>Document records</small></div><div class="tile">₹<b>Income & Expenses</b><small>Financial records</small></div><div class="tile">📊<b>Reports</b><small>Business analytics</small></div>
+</div></section></main>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-  <main>
-    <section id="loginView" class="panel login">
-      <div class="eyebrow">SECURE ADMIN PORTAL</div>
-      <h1>Super Admin Login</h1>
-      <p>Sign in using your authorized Vertex FinCare administrator account.</p>
-      <form id="loginForm">
-        <label for="email">Admin email</label>
-        <input id="email" type="email" autocomplete="username" value="vikaswakode2024@gmail.com" required>
-        <label for="password">Password</label>
-        <input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
-        <button id="loginBtn" class="primary" type="submit">Sign in securely</button>
-      </form>
-      <div id="errorBox" class="error" role="alert"></div>
-      <div class="notice">Access is restricted to accounts assigned the <b>super_admin</b> role in the database. Do not share your password or verification codes.</div>
-    </section>
+// Fill these from Supabase > Project Settings > API.
+// Use the Publishable key (or legacy anon key), NEVER the service_role key.
+const SUPABASE_URL = 'YOUR_SUPABASE_PROJECT_URL';
+const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY';
+const LIVE_URL = 'https://vikaswakode2024-crypto.github.io/vertex-fincare-bizos-admin/';
 
-    <section id="dashboardView" class="hidden">
-      <div class="dashhead">
-        <div><div class="eyebrow">CONTROL CENTER</div><h1>Admin Dashboard</h1><p id="adminEmail"></p></div>
-        <button id="logoutBtn" class="secondary">Sign out</button>
-      </div>
-      <div class="panel welcome"><b>Welcome to Vertex FinCare BizOS.</b><p>This is the first secure dashboard shell. Business modules will be connected after their database tables and access policies are built.</p></div>
-      <div class="grid">
-        <div class="tile"><div class="icon">👥</div><strong>CRM & Customers</strong><span>Customer and lead management</span></div>
-        <div class="tile"><div class="icon">💳</div><strong>Loan Management</strong><span>Applications and case tracking</span></div>
-        <div class="tile"><div class="icon">🛡️</div><strong>Insurance</strong><span>Policy and renewal tracking</span></div>
-        <div class="tile"><div class="icon">🏦</div><strong>Banking BC</strong><span>CSP operations and commissions</span></div>
-        <div class="tile"><div class="icon">🏛️</div><strong>Government Schemes</strong><span>Eligibility and application tracking</span></div>
-        <div class="tile"><div class="icon">📋</div><strong>Tasks & Follow-ups</strong><span>Daily work and reminders</span></div>
-        <div class="tile"><div class="icon">📁</div><strong>Documents</strong><span>Controlled document records</span></div>
-        <div class="tile"><div class="icon">₹</div><strong>Income & Expenses</strong><span>Business financial records</span></div>
-        <div class="tile"><div class="icon">📊</div><strong>Reports & Settings</strong><span>Analytics and system controls</span></div>
-      </div>
-    </section>
-  </main>
+const $ = id => document.getElementById(id);
+const configured = !SUPABASE_URL.includes('YOUR_') && !SUPABASE_ANON_KEY.includes('YOUR_');
+const views = ['loginView','recoveryView','dashboardView'];
+function view(id){views.forEach(v=>$(v).classList.toggle('hidden',v!==id))}
+function notice(id,text){$(id).textContent=text;$(id).style.display='block'}
+function clearNotices(){['loginError','loginSuccess','recoveryError','recoverySuccess'].forEach(id=>{$(id).textContent='';$(id).style.display='none'})}
+if(!configured){notice('loginError','Setup required: add your Supabase Project URL and Publishable/anon key in this file, then commit it.');throw new Error('Supabase configuration missing')}
 
-  <script type="module">
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const sb=createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}});
+let recoveryMode=new URLSearchParams(location.search).get('mode')==='recovery';
+let checking=false;
 
-    // Replace these two placeholders with values from Supabase:
-    // Project Settings -> API -> Project URL and anon/public (publishable) key.
-    const SUPABASE_URL = 'PASTE_YOUR_SUPABASE_PROJECT_URL';
-    const SUPABASE_ANON_KEY = 'PASTE_YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY';
+async function checkAdmin(session){
+ if(!session?.user){view('loginView');return}
+ const {data,error}=await sb.rpc('has_role',{_role_key:'super_admin'});
+ if(error){console.error(error);await sb.auth.signOut();view('loginView');notice('loginError','Could not verify admin role. Check has_role SQL function and user_roles assignment.');return}
+ if(data!==true){await sb.auth.signOut();view('loginView');notice('loginError','Access denied: super_admin role is not assigned.');return}
+ $('signedInAs').textContent='Signed in as '+(session.user.email||'administrator');view('dashboardView')
+}
 
-    const loginView = document.getElementById('loginView');
-    const dashboardView = document.getElementById('dashboardView');
-    const errorBox = document.getElementById('errorBox');
-    const loginBtn = document.getElementById('loginBtn');
-    const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();clearNotices();const b=$('loginButton');b.disabled=true;b.textContent='Signing in…';
+ try{const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;await checkAdmin(data.session)}
+ catch(err){notice('loginError',err.message||'Sign-in failed')}
+ finally{b.disabled=false;b.textContent='Sign in securely'}
+});
 
-    function showError(message) {
-      errorBox.textContent = message;
-      errorBox.style.display = 'block';
-    }
-    function showLogin() {
-      dashboardView.classList.add('hidden');
-      loginView.classList.remove('hidden');
-    }
-    function showDashboard(email) {
-      loginView.classList.add('hidden');
-      dashboardView.classList.remove('hidden');
-      document.getElementById('adminEmail').textContent = email || 'Authorized administrator';
-    }
+$('forgotButton').addEventListener('click',async()=>{
+ clearNotices();const email=$('email').value.trim();if(!email){notice('loginError','Enter your registered email address first.');return}
+ const b=$('forgotButton');b.disabled=true;
+ try{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:LIVE_URL+'?mode=recovery'});if(error)throw error;notice('loginSuccess','If the account exists, a recovery email has been sent. Check Inbox and Spam.')}
+ catch(err){notice('loginError',err.message||'Could not send reset email')}
+ finally{b.disabled=false}
+});
 
-    async function verifyAdmin(session) {
-      if (!session) { showLogin(); return; }
-      const { data, error } = await client.rpc('has_role', { _role_key: 'super_admin' });
-      if (error || data !== true) {
-        await client.auth.signOut();
-        showLogin();
-        showError('This account does not have Super Admin access. Contact the system owner.');
-        return;
-      }
-      showDashboard(session.user.email);
-    }
+$('recoveryForm').addEventListener('submit',async e=>{
+ e.preventDefault();clearNotices();const p=$('newPassword').value,c=$('confirmPassword').value;
+ if(p.length<8){notice('recoveryError','Password must be at least 8 characters.');return}
+ if(p!==c){notice('recoveryError','Passwords do not match.');return}
+ const b=$('updateButton');b.disabled=true;b.textContent='Updating…';
+ try{const {data,error:se}=await sb.auth.getSession();if(se)throw se;if(!data.session)throw new Error('Recovery session missing or expired. Request a new reset link.');
+ const {error}=await sb.auth.updateUser({password:p});if(error)throw error;
+ await sb.auth.signOut();$('recoveryForm').reset();recoveryMode=false;history.replaceState({},document.title,LIVE_URL);view('loginView');notice('loginSuccess','Password updated. Sign in with your new password.')}
+ catch(err){notice('recoveryError',err.message||'Password update failed')}
+ finally{b.disabled=false;b.textContent='Update password'}
+});
 
-    document.getElementById('loginForm').addEventListener('submit', async (event) => {
-      event.preventDefault();
-      errorBox.style.display = 'none';
-      loginBtn.disabled = true;
-      loginBtn.textContent = 'Checking access…';
-      const email = document.getElementById('email').value.trim();
-      const password = document.getElementById('password').value;
-      const { data, error } = await client.auth.signInWithPassword({ email, password });
-      if (error) {
-        showError(error.message);
-      } else {
-        await verifyAdmin(data.session);
-      }
-      loginBtn.disabled = false;
-      loginBtn.textContent = 'Sign in securely';
-    });
+$('logoutButton').addEventListener('click',async()=>{const {error}=await sb.auth.signOut();if(error){alert(error.message);return}$('password').value='';clearNotices();view('loginView')});
 
-    document.getElementById('logoutBtn').addEventListener('click', async () => {
-      await client.auth.signOut();
-      document.getElementById('password').value = '';
-      showLogin();
-    });
+sb.auth.onAuthStateChange((event,session)=>{
+ if(event==='PASSWORD_RECOVERY'){recoveryMode=true;view('recoveryView');return}
+ if(event==='SIGNED_OUT'){view('loginView');return}
+ if(event==='SIGNED_IN'&&!recoveryMode&&!checking){checking=true;setTimeout(()=>checkAdmin(session).finally(()=>checking=false),0)}
+});
 
-    client.auth.getSession().then(({ data }) => verifyAdmin(data.session));
-    client.auth.onAuthStateChange((_event, session) => {
-      if (!session) showLogin();
-    });
-  </script>
-</body>
-</html>
+const {data,error}=await sb.auth.getSession();
+if(error){view('loginView');notice('loginError',error.message)}
+else if(recoveryMode){if(data.session)view('recoveryView');else{view('loginView');notice('loginError','Recovery link is invalid or expired. Request a new one.')}}
+else await checkAdmin(data.session);
+</script></body></html>
