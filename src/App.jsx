@@ -58,6 +58,7 @@ export default function App() {
   const [receiptForm, setReceiptForm] = useState({ lead_id: '', gross_amount: '', received_at: new Date().toISOString().slice(0, 10), generator_user_id: '', converter_user_id: '', receipt_reference: '', notes: '' });
   const [revenueBusy, setRevenueBusy] = useState(false);
   const [form, setForm] = useState({ first_name: '', middle_name: '', last_name: '', customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+  const [savedLeadSummary, setSavedLeadSummary] = useState(null);
 
   useEffect(() => { localStorage.setItem('vertex-bizos-theme', JSON.stringify(theme)); }, [theme]);
   function selectTheme(preset) { setTheme({ ...preset }); }
@@ -107,6 +108,7 @@ export default function App() {
   async function login(event) {
     event.preventDefault();
     setBusy(true); setNotice({ type: '', text: '' });
+    setSavedLeadSummary(null);
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
       if (error) throw error;
@@ -374,6 +376,7 @@ export default function App() {
     });
     if (error) setNotice({ type: 'error', text: 'Lead not saved: ' + error.message });
     else {
+      setSavedLeadSummary({ id: leadId, name: [form.first_name, form.middle_name, form.last_name].filter(x => x.trim()).join(' ').toUpperCase(), mobile: form.mobile_number, status: form.lead_status });
       if (serviceDocuments.length) {
         const checklistRows = serviceDocuments.map(doc => ({
           lead_id: leadId,
@@ -522,10 +525,10 @@ export default function App() {
             {!financeData.transactions.length && !financeData.expenses.length && !financeData.commissions.length && !financeData.incentives.length && !financeData.salaries.length && <p className="empty">No financial records are visible for this account yet.</p>}
           </>}
         </> : <><div className="heading"><div><span className="eyebrow">CUSTOMER MANAGEMENT</span><h1>CRM & Leads</h1></div><button className="secondary" onClick={() => setPage('Dashboard')}>← Dashboard</button></div>
-          <div className="crm"><form className="card" onSubmit={saveLead}><h2>Add a lead</h2>
+          <div className="crm">{savedLeadSummary && <section className="saved-lead-banner"><div><span className="eyebrow">LEAD SAVED SUCCESSFULLY</span><b>{savedLeadSummary.name}</b><small>{savedLeadSummary.mobile} · Lead ID: {savedLeadSummary.id.slice(0,8).toUpperCase()}</small></div><div className="saved-status"><small>Current lead status</small><strong>{savedLeadSummary.status.replaceAll('_',' ')}</strong></div></section>}<form className="card" onSubmit={saveLead}><h2>Add a lead</h2><div className="customer-name-row">
             <label>First name *<input value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value })} maxLength="60" autoComplete="given-name" required /></label>
             <label>Middle name<input value={form.middle_name} onChange={e => setForm({ ...form, middle_name: e.target.value })} maxLength="60" /></label>
-            <label>Last name *<input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} maxLength="60" autoComplete="family-name" required /></label>
+            <label>Last name *<input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} maxLength="60" autoComplete="family-name" required /></label></div>
             <label>Mobile number *<input value={form.mobile_number} onChange={e => setForm({ ...form, mobile_number: e.target.value.replace(/\D/g, '').slice(0, 10) })} inputMode="numeric" maxLength="10" placeholder="10-digit mobile" required /></label>
             <label>Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></label>
             <label>Service category *<select value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value, subcategory_id: '', service_id: '' })} required><option value="">Select category</option>{categories.map(x => <option key={x.id} value={x.id}>{x.category_name}</option>)}</select></label>
