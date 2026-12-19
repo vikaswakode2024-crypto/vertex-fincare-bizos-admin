@@ -28,6 +28,8 @@ export default function App() {
   const [serviceAnswers, setServiceAnswers] = useState({});
   const [checkedDocuments, setCheckedDocuments] = useState({});
   const [leads, setLeads] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [applicationLoading, setApplicationLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [statusEdits, setStatusEdits] = useState({});
@@ -145,6 +147,32 @@ export default function App() {
     ]);
     if (fields.error || docs.error) { setNotice({ type: 'error', text: 'Service form could not load: ' + (fields.error || docs.error).message }); return; }
     setServiceFields(fields.data || []); setServiceDocuments(docs.data || []);
+  }
+
+  async function loadApplications() {
+    setApplicationLoading(true);
+    const { data, error } = await supabase.from('service_applications').select('id,application_code,lead_id,customer_id,service_id,application_status,created_at,notes').order('created_at',{ascending:false}).limit(200);
+    if (error) setNotice({type:'error',text:'Applications could not load: '+error.message});
+    else {
+      const ids=(data||[]).map(x=>x.id);
+      const docs=ids.length ? await supabase.from('application_documents').select('id,application_id,document_name,is_mandatory,document_status').in('application_id',ids) : {data:[],error:null};
+      if(docs.error) setNotice({type:'error',text:'Application documents could not load: '+docs.error.message});
+      const grouped=new Map(); (docs.data||[]).forEach(d=>{const a=grouped.get(d.application_id)||[];a.push(d);grouped.set(d.application_id,a);});
+      setApplications((data||[]).map(a=>({...a,documents:grouped.get(a.id)||[]})));
+    }
+    setApplicationLoading(false);
+  }
+
+  async function updateApplicationStatus(app,next) {
+    const {error}=await supabase.from('service_applications').update({application_status:next,updated_at:new Date().toISOString(),submitted_at:next==='submitted'?new Date().toISOString():null}).eq('id',app.id);
+    if(error) setNotice({type:'error',text:'Application update failed: '+error.message});
+    else {setNotice({type:'success',text:'Application status updated.'}); await loadApplications();}
+  }
+
+  async function updateApplicationDocument(doc,next) {
+    const {error}=await supabase.from('application_documents').update({document_status:next,checked_by:user.id,checked_at:new Date().toISOString()}).eq('id',doc.id);
+    if(error) setNotice({type:'error',text:'Document update failed: '+error.message});
+    else await loadApplications();
   }
 
   async function loadLeads() {
@@ -393,13 +421,14 @@ export default function App() {
       <button className={page === 'Dashboard' ? 'active' : ''} onClick={() => setPage('Dashboard')}>▦　Dashboard</button>
       <button className={page === 'CRM & Leads' ? 'active' : ''} onClick={() => setPage('CRM & Leads')}>♙　CRM & Leads</button>
       <button className={page === 'Finance' ? 'active' : ''} onClick={() => { setPage('Finance'); loadFinance(); }}>₹　Finance</button>
+      <button className={page === 'Applications' ? 'active' : ''} onClick={() => { setPage('Applications'); loadApplications(); }}>▤　Applications</button>
       <small className="side-label">OPERATIONS</small>
       {['Loan Management', 'Insurance', 'Banking BC', 'Government Schemes', 'Tasks & Follow-ups', 'Documents', ...adminModules].map(x => <div className="disabled" key={x}>{x}<em>Planned</em></div>)}
       <footer><b>{ROLE_LABELS[role]}</b><small>{user.email}</small><button className="signout" onClick={logout}>Sign out</button></footer>
     </aside>
     <main><header><span>VERTEX FINCARE / {page}</span><span className="secure">● Secure session</span></header>
       <section className="content"><Notice notice={notice} />
-        {page === 'Dashboard' ? <><div className="hero"><span className="eyebrow">CONTROL CENTER</span><h1>Business at a glance.</h1><p>Welcome to your Vertex FinCare workspace.</p><b className="role">{ROLE_LABELS[role]}</b></div>
+        {page === 'Applications' ? <><div className="heading"><div><span className="eyebrow">SERVICE WORKFLOW</span><h1>Applications</h1></div><button className="secondary" onClick={loadApplications}>Refresh</button></div>{applicationLoading ? <p>Loading applications…</p> : applications.length ? applications.map(app=><article className="lead" key={app.id}><div className="heading"><b>{app.application_code || app.id.slice(0,8)}</b><span className="role">{app.application_status.replaceAll('_',' ')}</span></div><small>Created: {new Date(app.created_at).toLocaleDateString()} · Lead: {app.lead_id.slice(0,8)}</small><label>Application status<select value={app.application_status} onChange={e=>updateApplicationStatus(app,e.target.value)}>{['draft','documents_pending','ready_for_submission','submitted','under_review','approved','rejected','on_hold','closed'].map(s=><option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</select></label><h3>Document checklist</h3>{app.documents.map(doc=><label className="document-check" key={doc.id}><span>{doc.document_name}{doc.is_mandatory?' *':' (Optional)'}</span><select value={doc.document_status} onChange={e=>updateApplicationDocument(doc,e.target.value)}>{['pending','received','verified','rejected','not_applicable'].map(s=><option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</select></label>)}{!app.documents.length&&<p className="muted">No document rules configured for this service.</p>}</article>) : <p className="empty">No applications yet. Converting a lead automatically creates its service application.</p>}</> : page === 'Dashboard' ? <><div className="hero"><span className="eyebrow">CONTROL CENTER</span><h1>Business at a glance.</h1><p>Welcome to your Vertex FinCare workspace.</p><b className="role">{ROLE_LABELS[role]}</b></div>
           <div className="metrics"><Metric title="Visible CRM leads" value={leads.length} /><Metric title="New leads" value={leads.filter(x => x.lead_status === 'new').length} /><Metric title="Follow-ups" value={leads.filter(x => x.next_followup_at && new Date(x.next_followup_at) >= new Date()).length} /><Metric title="Converted" value={leads.filter(x => x.lead_status === 'converted').length} /></div>
           <h2>Business modules</h2><div className="modules"><button onClick={() => setPage('CRM & Leads')}><b>♙　CRM & Leads</b><small>Customer records and follow-ups</small><em>Open module →</em></button>{['Loan Management', 'Insurance', 'Banking BC', 'Government Schemes', 'Tasks & Follow-ups', 'Documents', ...adminModules].map(x => <div key={x}><b>{x}</b><small>Workflow setup pending</small><em>Coming next</em></div>)}</div>
         </> : page === 'Finance' ? <>
