@@ -31,6 +31,8 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
   const [profiles,setProfiles] = useState([]);
   const [receipts,setReceipts] = useState([]);
   const [history,setHistory] = useState([]);
+  const [termEdits,setTermEdits] = useState({});
+  const [visitOutcomeEdits,setVisitOutcomeEdits] = useState({});
   const [selectedSubmission,setSelectedSubmission] = useState('');
   const [lenderForm,setLenderForm] = useState({lender_code:'',lender_name:'',lender_type:'bank',website:''});
   const [productForm,setProductForm] = useState({lender_id:'',service_id:'',product_code:'',product_name:'',interest_rate_min:'',interest_rate_max:'',min_loan_amount:'',max_loan_amount:'',tenure_min_months:'',tenure_max_months:''});
@@ -63,6 +65,13 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
       const firstError=[lr,pr,sr,ar,subr,cr,vr,rr,profileResult].find(x=>x.error)?.error;
       if(firstError) throw firstError;
       const serviceMap=new Map((sr.data||[]).map(x=>[x.id,x]));
+      let authorizedProfiles=profileResult.data||[];
+      if(isAdmin){
+        const roleResult=await supabase.from('user_roles').select('user_id,roles(role_key)');
+        if(roleResult.error) throw roleResult.error;
+        const allowedUsers=new Set((roleResult.data||[]).filter(x=>['super_admin','business_owner','partner','staff'].includes(x.roles?.role_key)).map(x=>x.user_id));
+        authorizedProfiles=authorizedProfiles.filter(x=>allowedUsers.has(x.id));
+      }
       const customerIds=[...new Set((ar.data||[]).map(x=>x.customer_id).filter(Boolean))];
       const customerResult=customerIds.length ? await supabase.from('customers').select('id,full_name,mobile_number').in('id',customerIds) : {data:[],error:null};
       if(customerResult.error) throw customerResult.error;
@@ -72,7 +81,7 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
       setLenders(lr.data||[]); setProducts(pr.data||[]); setServices(sr.data||[]);
       setApplications(visibleApps.map(x=>({...x,service:serviceMap.get(x.service_id),customer:customerMap.get(x.customer_id),lead:leadMap.get(x.lead_id)||null})));
       setSubmissions(subr.data||[]); setChecks(cr.data||[]); setVisits(vr.data||[]);
-      setReceipts(rr.data||[]); setProfiles(profileResult.data||[]);
+      setReceipts(rr.data||[]); setProfiles(authorizedProfiles);
       if(!submissionForm.service_application_id && visibleApps[0]) setSubmissionForm(v=>({...v,service_application_id:visibleApps[0].id}));
       if(!visitForm.lead_id && visibleLeads[0]) setVisitForm(v=>({...v,lead_id:visibleLeads[0].id,assigned_to:user.id}));
     } catch(e) { setError(e.message||'Loan data could not load.'); }
@@ -124,6 +133,25 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
     if(error)notify('error','Lender submission could not be created: '+error.message);
     else {setSubmissionForm(v=>({...v,requested_amount:'',status_note:''}));notify('success','Lender submission created.');await refresh();}
     setBusy(false);
+  }
+
+  async function saveLoanTerms(row){
+    const edit=termEdits[row.id]||{};
+    const {error}=await supabase.from('loan_lender_submissions').update({
+      approved_amount:edit.approved_amount===''?null:(edit.approved_amount==null?row.approved_amount:Number(edit.approved_amount)),
+      interest_rate:edit.interest_rate===''?null:(edit.interest_rate==null?row.interest_rate:Number(edit.interest_rate)),
+      tenure_months:edit.tenure_months===''?null:(edit.tenure_months==null?row.tenure_months:Number(edit.tenure_months)),
+      lender_application_reference:edit.lender_application_reference==null?row.lender_application_reference:edit.lender_application_reference,
+      updated_by:user.id
+    }).eq('id',row.id);
+    if(error)notify('error','Loan terms not saved: '+error.message);
+    else {notify('success','Lender terms saved.');setTermEdits(v=>({...v,[row.id]:{}}));await refresh();}
+  }
+
+  async function saveVisitOutcome(row){
+    const {error}=await supabase.from('loan_field_visits').update({visit_outcome:visitOutcomeEdits[row.id]??row.visit_outcome??''}).eq('id',row.id);
+    if(error)notify('error','Visit outcome not saved: '+error.message);
+    else {notify('success','Field visit outcome saved.');await refresh();}
   }
 
   async function updateStage(row,next){
@@ -217,6 +245,13 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
           <div className="lm-row"><div><b>{app?.customer?.full_name||'Customer'}</b><small>{app?.application_code||row.service_application_id.slice(0,8)} · {app?.service?.service_name||'Loan application'}</small></div><span className="lm-stage">{pretty(row.pipeline_stage)}</span></div>
           <p><b>{lenderMap.get(row.lender_id)?.lender_name||'Lender'}</b>{row.lender_product_id?' · '+(productMap.get(row.lender_product_id)?.product_name||'Product'):''}</p>
           <div className="lm-facts"><span>Requested <b>{money(row.requested_amount)}</b></span><span>Approved <b>{row.approved_amount==null?'—':money(row.approved_amount)}</b></span><span>Tenure <b>{row.tenure_months?row.tenure_months+' months':'—'}</b></span></div>
+          <div className="lm-form">
+            <label>Approved amount (₹)<input type="number" min="0" step="0.01" value={termEdits[row.id]?.approved_amount??row.approved_amount??''} onChange={e=>setTermEdits(v=>({...v,[row.id]:{...v[row.id],approved_amount:e.target.value}}))}/></label>
+            <label>Interest rate (%)<input type="number" min="0" max="100" step="0.01" value={termEdits[row.id]?.interest_rate??row.interest_rate??''} onChange={e=>setTermEdits(v=>({...v,[row.id]:{...v[row.id],interest_rate:e.target.value}}))}/></label>
+            <label>Tenure (months)<input type="number" min="1" step="1" value={termEdits[row.id]?.tenure_months??row.tenure_months??''} onChange={e=>setTermEdits(v=>({...v,[row.id]:{...v[row.id],tenure_months:e.target.value}}))}/></label>
+            <label>Lender application reference<input value={termEdits[row.id]?.lender_application_reference??row.lender_application_reference??''} onChange={e=>setTermEdits(v=>({...v,[row.id]:{...v[row.id],lender_application_reference:e.target.value}}))}/></label>
+          </div>
+          <button type="button" className="secondary" disabled={busy} onClick={()=>saveLoanTerms(row)}>Save lender terms</button>
           <label>Pipeline stage<select value={row.pipeline_stage} disabled={busy} onChange={e=>updateStage(row,e.target.value)}>{STAGES.map(x=><option key={x} value={x}>{pretty(x)}</option>)}</select></label>
           <button type="button" className="secondary" onClick={()=>loadHistory(row.id)}>View stage history</button>
           <div className="lm-checks">{checks.filter(c=>c.submission_id===row.id).map(c=><span key={c.id}>{pretty(c.verification_type)}: {pretty(c.verification_status)}</span>)}</div>
@@ -250,7 +285,7 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
           <button disabled={busy}>Schedule visit</button>
         </form>
       </section>
-      <section className="lm-card"><h2>Field visit register</h2>{visits.length?visits.map(v=><article className="lm-submission" key={v.id}><div className="lm-row"><b>{leadMap.get(v.lead_id)?.customer?.full_name||'Customer visit'}</b><span className="lm-stage">{pretty(v.visit_status)}</span></div><p>{pretty(v.visit_type)} · {new Date(v.scheduled_at).toLocaleString()}</p><small>{v.visit_address||'Address not recorded'} · Assigned to {profiles.find(p=>p.id===v.assigned_to)?.full_name||(v.assigned_to===user.id?'You':'Team member')}</small><label>Visit status<select value={v.visit_status} disabled={busy} onChange={e=>updateVisit(v,e.target.value)}>{['scheduled','in_progress','completed','cancelled','missed'].map(x=><option key={x} value={x}>{pretty(x)}</option>)}</select></label>{v.visit_notes&&<p>{v.visit_notes}</p>}{v.visit_outcome&&<p>Outcome: {v.visit_outcome}</p>}</article>):<p className="lm-muted">No field visits recorded.</p>}</section>
+      <section className="lm-card"><h2>Field visit register</h2>{visits.length?visits.map(v=><article className="lm-submission" key={v.id}><div className="lm-row"><b>{leadMap.get(v.lead_id)?.customer?.full_name||'Customer visit'}</b><span className="lm-stage">{pretty(v.visit_status)}</span></div><p>{pretty(v.visit_type)} · {new Date(v.scheduled_at).toLocaleString()}</p><small>{v.visit_address||'Address not recorded'} · Assigned to {profiles.find(p=>p.id===v.assigned_to)?.full_name||(v.assigned_to===user.id?'You':'Team member')}</small><label>Visit status<select value={v.visit_status} disabled={busy} onChange={e=>updateVisit(v,e.target.value)}>{['scheduled','in_progress','completed','cancelled','missed'].map(x=><option key={x} value={x}>{pretty(x)}</option>)}</select></label>{v.visit_notes&&<p>{v.visit_notes}</p>}<label>Visit outcome<input value={visitOutcomeEdits[v.id]??v.visit_outcome??''} onChange={e=>setVisitOutcomeEdits(s=>({...s,[v.id]:e.target.value}))}/></label><button type="button" className="secondary" disabled={busy} onClick={()=>saveVisitOutcome(v)}>Save visit outcome</button></article>):<p className="lm-muted">No field visits recorded.</p>}</section>
     </>}
 
     {tab==='lenders'&&<>
