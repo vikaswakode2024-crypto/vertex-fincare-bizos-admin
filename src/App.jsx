@@ -71,6 +71,10 @@ export default function App() {
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const [selectedTeamUserId, setSelectedTeamUserId] = useState('');
   const [teamBusy, setTeamBusy] = useState(false);
+  const [tasks, setTasks] = useState([]);
+  const [tasksLoading, setTasksLoading] = useState(false);
+  const [taskBusy, setTaskBusy] = useState(false);
+  const [taskForm, setTaskForm] = useState({title:'',description:'',lead_id:'',assigned_to:'',priority:'normal',due_date:''});
   const [financeData, setFinanceData] = useState({ transactions: [], expenses: [], commissions: [], incentives: [], salaries: [] });
   const [financeLoading, setFinanceLoading] = useState(false);
   const [revenueUsers, setRevenueUsers] = useState([]);
@@ -184,7 +188,7 @@ export default function App() {
     const [cats, subs, svcs] = await Promise.all([
       supabase.from('service_categories').select('id,category_name,display_order,is_active').eq('is_active', true).order('display_order'),
       supabase.from('service_subcategories').select('id,category_id,subcategory_name,display_order,is_active').eq('is_active', true).order('display_order'),
-      supabase.from('service_catalog').select('id,subcategory_id,service_name,service_code,service_charge,is_active').eq('is_active', true).order('service_name')
+      supabase.from('service_catalog').select('id,subcategory_id,service_name,service_code,service_charge,workflow_type,is_active').eq('is_active', true).order('service_name')
     ]);
     const error = cats.error || subs.error || svcs.error;
     if (error) { setNotice({ type: 'error', text: 'Service master could not load: ' + error.message }); return; }
@@ -237,7 +241,9 @@ export default function App() {
   }
 
   async function updateApplicationStatus(app,next) {
-    const {error}=await supabase.from('service_applications').update({application_status:next,updated_at:new Date().toISOString(),submitted_at:next==='submitted'?new Date().toISOString():null}).eq('id',app.id);
+    const changes={application_status:next,updated_at:new Date().toISOString()};
+    if(next==='submitted' && !app.submitted_at) changes.submitted_at=new Date().toISOString();
+    const {error}=await supabase.from('service_applications').update(changes).eq('id',app.id);
     if(error) setNotice({type:'error',text:'Application update failed: '+error.message});
     else {setNotice({type:'success',text:'Application status updated.'}); await loadApplications();}
   }
@@ -320,11 +326,11 @@ export default function App() {
     setCustomerProfileVehicles([]);
     setCustomerProfileLoading(true);
     const [customerResult, vehiclesResult] = await Promise.all([
-      supabase.from('customers').select('id,mother_name').eq('id', customer.id).maybeSingle(),
+      supabase.from('customers').select(isAdmin ? 'id,mother_name,pan_number' : 'id,mother_name').eq('id', customer.id).maybeSingle(),
       supabase.from('customer_vehicles').select('id,registration_number,vehicle_type,make,model,registration_date,chassis_number,engine_number,notes').eq('customer_id', customer.id).order('created_at', { ascending: false })
     ]);
     if (customerResult.error) setNotice({ type: 'error', text: 'Customer details could not load: ' + customerResult.error.message });
-    else setCustomerProfile(current => current?.id === customer.id ? { ...current, mother_name: customerResult.data?.mother_name || null } : current);
+    else setCustomerProfile(current => current?.id === customer.id ? { ...current, mother_name: customerResult.data?.mother_name || null, ...(isAdmin ? {pan_number:customerResult.data?.pan_number || null} : {}) } : current);
     if (vehiclesResult.error) setNotice({ type: 'error', text: 'Vehicle records could not load: ' + vehiclesResult.error.message });
     else setCustomerProfileVehicles(vehiclesResult.data || []);
     setCustomerProfileLoading(false);
@@ -342,6 +348,29 @@ export default function App() {
     }
     setRevealedCustomerPan(data || 'PAN not recorded');
     window.setTimeout(() => setRevealedCustomerPan(''), 5000);
+  }
+
+  async function loadTasks() {
+    setTasksLoading(true);
+    const {data,error}=await supabase.from('bizos_tasks').select('id,title,description,lead_id,assigned_to,created_by,priority,task_status,due_date,completed_at,created_at,updated_at').order('due_date',{ascending:true,nullsFirst:false}).limit(300);
+    if(error)setNotice({type:'error',text:'Tasks could not load: '+error.message});
+    else setTasks(data||[]);
+    setTasksLoading(false);
+  }
+  async function saveTask(event) {
+    event.preventDefault();
+    if(!taskForm.title.trim()){setNotice({type:'error',text:'Task title is required.'});return;}
+    setTaskBusy(true);
+    const payload={title:taskForm.title.trim(),description:taskForm.description.trim()||null,lead_id:taskForm.lead_id||null,assigned_to:isAdmin?(taskForm.assigned_to||null):user.id,created_by:user.id,priority:taskForm.priority,due_date:taskForm.due_date||null};
+    const {error}=await supabase.from('bizos_tasks').insert(payload);
+    if(error)setNotice({type:'error',text:'Task could not be saved: '+error.message});
+    else {setNotice({type:'success',text:'Task created.'});setTaskForm({title:'',description:'',lead_id:'',assigned_to:'',priority:'normal',due_date:''});await loadTasks();}
+    setTaskBusy(false);
+  }
+  async function updateTaskStatus(task,next) {
+    const {error}=await supabase.from('bizos_tasks').update({task_status:next}).eq('id',task.id);
+    if(error)setNotice({type:'error',text:'Task update failed: '+error.message});
+    else await loadTasks();
   }
 
   async function loadFinance() {
@@ -670,6 +699,7 @@ export default function App() {
       <button className={page === 'Finance' ? 'active' : ''} onClick={() => { setPage('Finance'); loadFinance(); }}>₹　Finance</button>
       <button className={page === 'Applications' ? 'active' : ''} onClick={() => { setPage('Applications'); loadApplications(); }}>▤　Applications</button>
       <button className={page === 'Services' ? 'active' : ''} onClick={() => setPage('Services')}>▣　All Services</button>
+      <button className={page === 'Tasks & Follow-ups' ? 'active' : ''} onClick={() => {setPage('Tasks & Follow-ups');loadTasks();}}>✓　Tasks & Follow-ups</button>
       <small className="side-label">OPERATIONS</small>
       {['Loan Management', 'Insurance', 'Banking BC', 'Government Schemes', 'Documents', ...adminModules].map(x => x === 'Team & Access' ? <button key={x} className={page === x ? 'active' : ''} onClick={() => {setPage(x);loadTeamManagement();}}>♧　{x}</button> : x === 'Business Reports' || x === 'My Reports' || x === 'My Earnings' ? <button key={x} className={page === x ? 'active' : ''} onClick={() => {setPage(x);loadFinance();}}>{x}</button> : <button key={x} className={page === x ? 'active' : ''} onClick={() => setPage(x)}>{x}</button>)}
       <footer><b>{ROLE_LABELS[role]}</b><small>{user.email}</small><button className="signout" onClick={logout}>Sign out</button></footer>
@@ -677,7 +707,7 @@ export default function App() {
     <main><header><span>VERTEX FINCARE / {page}</span><span className="header-actions"><button className="theme-toggle" onClick={() => setShowThemeSettings(v => !v)}>◐ Theme</button><span className="secure">● Secure session</span></span></header>
       <section className="content"><Notice notice={notice} />
         {showThemeSettings && <section className="theme-panel"><div className="heading"><div><span className="eyebrow">PERSONALIZE WORKSPACE</span><h2>Dashboard theme</h2></div><button className="secondary small" onClick={() => setShowThemeSettings(false)}>Close</button></div><p>Choose a preset or create your own colour combination. Your choice is saved automatically on this device.</p><div className="theme-presets">{THEME_PRESETS.map(p => <button type="button" key={p.id} className={"theme-preset " + (theme.id === p.id ? "selected" : "")} onClick={() => selectTheme(p)}><span className="swatches"><i style={{background:p.primary}}/><i style={{background:p.accent}}/><i style={{background:p.background}}/></span><b>{p.name}</b>{theme.id === p.id && <small>Selected</small>}</button>)}</div><div className="custom-colors"><label>Primary colour<input type="color" value={theme.primary} onChange={e=>updateThemeColor("primary",e.target.value)}/></label><label>Accent colour<input type="color" value={theme.accent} onChange={e=>updateThemeColor("accent",e.target.value)}/></label><label>Page background<input type="color" value={theme.background} onChange={e=>updateThemeColor("background",e.target.value)}/></label><label>Card colour<input type="color" value={theme.surface} onChange={e=>updateThemeColor("surface",e.target.value)}/></label><label>Text colour<input type="color" value={theme.text} onChange={e=>updateThemeColor("text",e.target.value)}/></label></div><button type="button" className="secondary" onClick={()=>selectTheme(DEFAULT_THEME)}>Reset default theme</button></section>}
-                {customerProfile && <div className="history-backdrop" onClick={() => setCustomerProfile(null)}><section className="history-dialog" onClick={e => e.stopPropagation()}><div className="heading"><div><span className="eyebrow">CUSTOMER MASTER</span><h2>{customerProfile.full_name}</h2></div><button className="secondary small" onClick={() => setCustomerProfile(null)}>Close</button></div><div className="profile-grid"><div><small>Customer ID</small><b>{customerProfile.customer_code || '—'}</b></div><div><small>Mobile</small><b>{customerProfile.mobile_number || '—'}</b></div><div><small>Alternate Mobile</small><b>{customerProfile.alternate_mobile || '—'}</b></div><div><small>Email</small><b>{customerProfile.email || '—'}</b></div><div><small>Mother Name</small><b>{customerProfileLoading ? 'Loading…' : customerProfile.mother_name || '—'}</b></div><div><small>PAN</small><b>{revealedCustomerPan || "••••••••••"}</b><button type="button" className="secondary small" disabled={panRevealBusy || customerProfileLoading} onClick={revealCustomerPan}>{panRevealBusy ? "Checking…" : "Reveal PAN (5 sec)"}</button></div><div><small>Date of Birth</small><b>{customerProfile.date_of_birth || '—'}</b></div><div><small>Gender</small><b>{customerProfile.gender || '—'}</b></div><div><small>Address</small><b>{[customerProfile.address_line,customerProfile.city,customerProfile.district,customerProfile.state,customerProfile.pincode].filter(Boolean).join(', ') || '—'}</b></div><div><small>Preferred Language</small><b>{customerProfile.preferred_language || '—'}</b></div><div className="profile-wide"><small>Notes</small><b>{customerProfile.notes || '—'}</b></div></div><section className="service-form"><h3>Registered Vehicles ({customerProfileVehicles.length})</h3>{customerProfileLoading ? <p>Loading vehicles…</p> : customerProfileVehicles.length ? customerProfileVehicles.map(vehicle => <article className="lead" key={vehicle.id}><b>{vehicle.registration_number} · {vehicle.vehicle_type}</b><p>{[vehicle.make,vehicle.model].filter(Boolean).join(' ') || 'Make / Model not recorded'}</p><small>Registration: {vehicle.registration_date || '—'}{vehicle.chassis_number ? ' · Chassis: '+vehicle.chassis_number : ''}{vehicle.engine_number ? ' · Engine: '+vehicle.engine_number : ''}</small></article>) : <p className="empty">No vehicle records linked to this customer.</p>}</section><section className="service-form"><h3>Related Leads & Services</h3>{leads.filter(item => item.customer_id === customerProfile.id).length ? leads.filter(item => item.customer_id === customerProfile.id).map(item => <article className="lead" key={item.id}><b>{item.service?.service_name || item.lead_title || 'Service'}</b><p>{item.lead_code} · {item.lead_status.replaceAll('_',' ')}</p><small>Created: {item.created_at ? new Date(item.created_at).toLocaleDateString() : '—'}</small></article>) : <p className="empty">No other visible leads or services linked to this customer.</p>}</section></section></div>}
+                {customerProfile && <div className="history-backdrop" onClick={() => setCustomerProfile(null)}><section className="history-dialog" onClick={e => e.stopPropagation()}><div className="heading"><div><span className="eyebrow">CUSTOMER MASTER</span><h2>{customerProfile.full_name}</h2></div><button className="secondary small" onClick={() => setCustomerProfile(null)}>Close</button></div><div className="profile-grid"><div><small>Customer ID</small><b>{customerProfile.customer_code || '—'}</b></div><div><small>Mobile</small><b>{customerProfile.mobile_number || '—'}</b></div><div><small>Alternate Mobile</small><b>{customerProfile.alternate_mobile || '—'}</b></div><div><small>Email</small><b>{customerProfile.email || '—'}</b></div><div><small>Mother Name</small><b>{customerProfileLoading ? 'Loading…' : customerProfile.mother_name || '—'}</b></div><div><small>PAN</small><b>{isAdmin ? (customerProfile.pan_number || 'Not recorded') : (revealedCustomerPan || "••••••••••")}</b>{!isAdmin && <button type="button" className="secondary small" disabled={panRevealBusy || customerProfileLoading} onClick={revealCustomerPan}>{panRevealBusy ? "Checking…" : "Reveal PAN (5 sec)"}</button>}</div><div><small>Date of Birth</small><b>{customerProfile.date_of_birth || '—'}</b></div><div><small>Gender</small><b>{customerProfile.gender || '—'}</b></div><div><small>Address</small><b>{[customerProfile.address_line,customerProfile.city,customerProfile.district,customerProfile.state,customerProfile.pincode].filter(Boolean).join(', ') || '—'}</b></div><div><small>Preferred Language</small><b>{customerProfile.preferred_language || '—'}</b></div><div className="profile-wide"><small>Notes</small><b>{customerProfile.notes || '—'}</b></div></div><section className="service-form"><h3>Registered Vehicles ({customerProfileVehicles.length})</h3>{customerProfileLoading ? <p>Loading vehicles…</p> : customerProfileVehicles.length ? customerProfileVehicles.map(vehicle => <article className="lead" key={vehicle.id}><b>{vehicle.registration_number} · {vehicle.vehicle_type}</b><p>{[vehicle.make,vehicle.model].filter(Boolean).join(' ') || 'Make / Model not recorded'}</p><small>Registration: {vehicle.registration_date || '—'}{vehicle.chassis_number ? ' · Chassis: '+vehicle.chassis_number : ''}{vehicle.engine_number ? ' · Engine: '+vehicle.engine_number : ''}</small></article>) : <p className="empty">No vehicle records linked to this customer.</p>}</section><section className="service-form"><h3>Related Leads & Services</h3>{leads.filter(item => item.customer_id === customerProfile.id).length ? leads.filter(item => item.customer_id === customerProfile.id).map(item => <article className="lead" key={item.id}><b>{item.service?.service_name || item.lead_title || 'Service'}</b><p>{item.lead_code} · {item.lead_status.replaceAll('_',' ')}</p><small>Created: {item.created_at ? new Date(item.created_at).toLocaleDateString() : '—'}</small></article>) : <p className="empty">No other visible leads or services linked to this customer.</p>}</section></section></div>}
                 {historyLead && <div className="history-backdrop" onClick={() => setHistoryLead(null)}><section className="history-dialog" onClick={e => e.stopPropagation()}><div className="heading"><div><span className="eyebrow">LEAD ACTIVITY</span><h2>{historyLead.customer?.full_name || 'Lead history'}</h2></div><button className="secondary small" onClick={() => setHistoryLead(null)}>Close</button></div><p className="muted">{historyLead.lead_code || historyLead.id.slice(0,8)} · {historyLead.customer?.mobile_number || ''}</p>{historyLoading ? <p>Loading history…</p> : leadHistory.length ? <div className="history-list">{leadHistory.map(item => <article className="history-item" key={item.kind+item.id}><b>{item.kind === 'status' ? 'Status changed' : 'Assignment changed'}</b><small>{new Date(item.at).toLocaleString()}</small><p>{item.kind === 'status' ? (item.previous_status || 'Created')+' → '+item.new_status : (item.previous_assignee || 'Unassigned')+' → '+(item.new_assignee || 'Unassigned')}</p>{(item.change_reason || item.assignment_reason) && <small>Reason: {item.change_reason || item.assignment_reason}</small>}</article>)}</div> : <p className="empty">No history records available for this lead yet.</p>}</section></div>}
 {page === 'Services' || ['Loan Management','Insurance','Banking BC','Government Schemes','Documents','Tasks & Follow-ups'].includes(page) ? <>
           <div className="heading"><div><span className="eyebrow">SERVICE CATALOGUE</span><h1>{page === 'Services' ? 'All Services' : page}</h1></div><span className="role">{services.length} active services</span></div>
