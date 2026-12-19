@@ -67,3 +67,13 @@ body,.shell{background:var(--page-bg,#f4f6fa);color:var(--text,#172235)}
 .status-filter-menu button{display:block;width:100%;text-align:left;background:transparent;color:var(--text,#172235);padding:9px 10px;border-radius:6px;text-transform:capitalize;font-size:12px}
 .status-filter-menu button.selected{background:var(--page-bg,#f4f6fa);color:var(--navy);font-weight:700}
 @media(max-width:600px){.filters{display:grid;grid-template-columns:1fr}.status-filter-wrap{width:100%;min-width:0;flex:auto}.status-filter-menu{max-height:220px}}
+
+/* Lead activity history dialog */
+.history-backdrop{position:fixed;inset:0;z-index:1000;background:#0b1728a8;display:flex;align-items:center;justify-content:center;padding:18px}
+.history-dialog{width:min(620px,100%);max-height:85vh;overflow:auto;background:var(--surface,#fff);color:var(--text,#172235);border-radius:14px;padding:18px;box-shadow:0 20px 60px #0004}
+.history-dialog h2{margin:4px 0}
+.history-list{display:flex;flex-direction:column;gap:9px}
+.history-item{border:1px solid var(--line);border-radius:9px;padding:11px}
+.history-item b{display:block;font-size:12px;color:var(--navy)}
+.history-item small{display:block;font-size:10px;color:var(--muted);margin-top:4px}
+.history-item p{font-size:13px;margin:8px 0 2px;text-transform:capitalize}
