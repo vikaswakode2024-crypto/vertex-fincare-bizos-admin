@@ -30,6 +30,10 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
   const [visits,setVisits] = useState([]);
   const [profiles,setProfiles] = useState([]);
   const [receipts,setReceipts] = useState([]);
+  const [eligibilityRules,setEligibilityRules] = useState([]);
+  const [assessments,setAssessments] = useState([]);
+  const [ruleValueType,setRuleValueType] = useState('number');
+  const [ruleForm,setRuleForm] = useState({lender_product_id:'',rule_code:'',rule_name:'',rule_category:'income',field_key:'',operator:'gte',rule_value:'',is_mandatory:true});
   const [history,setHistory] = useState([]);
   const [termEdits,setTermEdits] = useState({});
   const [visitOutcomeEdits,setVisitOutcomeEdits] = useState({});
@@ -51,7 +55,7 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
   async function refresh(){
     setLoading(true); setError('');
     try {
-      const [lr,pr,sr,ar,subr,cr,vr,rr,profileResult] = await Promise.all([
+      const [lr,pr,sr,ar,subr,cr,vr,rr,profileResult,er,asr] = await Promise.all([
         supabase.from('lenders').select('id,lender_code,lender_name,lender_type,website,is_active').order('lender_name'),
         supabase.from('lender_loan_products').select('id,lender_id,service_id,product_code,product_name,interest_rate_min,interest_rate_max,min_loan_amount,max_loan_amount,tenure_min_months,tenure_max_months,is_active').order('product_name'),
         supabase.from('service_catalog').select('id,service_name').eq('is_active',true).order('service_name'),
@@ -60,9 +64,11 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
         supabase.from('loan_verification_checks').select('id,submission_id,verification_type,verification_status,is_mandatory,review_notes,checked_by,checked_at,created_at').order('created_at',{ascending:false}).limit(500),
         supabase.from('loan_field_visits').select('id,lead_id,submission_id,assigned_to,scheduled_at,visit_type,visit_status,visit_address,visit_outcome,visit_notes,completed_at').order('scheduled_at',{ascending:false}).limit(300),
         isAdmin ? supabase.from('business_commission_receipts').select('id,lead_id,loan_submission_id,gross_amount,received_at,receipt_reference').order('received_at',{ascending:false}).limit(300) : Promise.resolve({data:[],error:null}),
-        isAdmin ? supabase.from('profiles').select('id,full_name').order('full_name') : Promise.resolve({data:[],error:null})
+        isAdmin ? supabase.from('profiles').select('id,full_name').order('full_name') : Promise.resolve({data:[],error:null}),
+        supabase.from('lender_eligibility_rules').select('id,lender_product_id,rule_code,rule_name,rule_category,field_key,operator,rule_value,is_mandatory,is_active,effective_from,effective_to').order('rule_name'),
+        supabase.from('loan_eligibility_assessments').select('id,loan_submission_id,lender_product_id,assessment_status,matched_rules,failed_rules,assessment_notes,assessed_at,assessed_by').order('assessed_at',{ascending:false}).limit(200)
       ]);
-      const firstError=[lr,pr,sr,ar,subr,cr,vr,rr,profileResult].find(x=>x.error)?.error;
+      const firstError=[lr,pr,sr,ar,subr,cr,vr,rr,profileResult,er,asr].find(x=>x.error)?.error;
       if(firstError) throw firstError;
       const serviceMap=new Map((sr.data||[]).map(x=>[x.id,x]));
       let authorizedProfiles=profileResult.data||[];
@@ -82,6 +88,7 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
       setApplications(visibleApps.map(x=>({...x,service:serviceMap.get(x.service_id),customer:customerMap.get(x.customer_id),lead:leadMap.get(x.lead_id)||null})));
       setSubmissions(subr.data||[]); setChecks(cr.data||[]); setVisits(vr.data||[]);
       setReceipts(rr.data||[]); setProfiles(authorizedProfiles);
+      setEligibilityRules(er.data||[]); setAssessments(asr.data||[]);
       if(!submissionForm.service_application_id && visibleApps[0]) setSubmissionForm(v=>({...v,service_application_id:visibleApps[0].id}));
       if(!visitForm.lead_id && visibleLeads[0]) setVisitForm(v=>({...v,lead_id:visibleLeads[0].id,assigned_to:user.id}));
     } catch(e) { setError(e.message||'Loan data could not load.'); }
@@ -95,6 +102,36 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
     const {data,error}=await supabase.from('loan_lender_stage_history').select('id,previous_stage,new_stage,changed_by,change_reason,changed_at').eq('submission_id',submissionId).order('changed_at',{ascending:false});
     if(error) notify('error','Stage history could not load: '+error.message);
     else setHistory(data||[]);
+  }
+
+  async function saveEligibilityRule(e){
+    e.preventDefault(); if(!isAdmin)return;
+    let value={};
+    try{
+      if(!['exists','not_exists'].includes(ruleForm.operator)){
+        if(ruleForm.rule_value.trim()==='') throw new Error('Enter a rule value.');
+        value=ruleValueType==='number'?Number(ruleForm.rule_value):ruleValueType==='json'?JSON.parse(ruleForm.rule_value):ruleForm.rule_value;
+        if(ruleValueType==='number'&&!Number.isFinite(value)) throw new Error('Enter a valid numeric rule value.');
+      }
+    }catch(err){notify('error','Rule value is invalid: '+err.message);return;}
+    setBusy(true);
+    const {error}=await supabase.from('lender_eligibility_rules').insert({
+      lender_product_id:ruleForm.lender_product_id,rule_code:ruleForm.rule_code.trim().toUpperCase(),
+      rule_name:ruleForm.rule_name.trim(),rule_category:ruleForm.rule_category.trim().toLowerCase(),
+      field_key:ruleForm.field_key.trim(),operator:ruleForm.operator,rule_value:value,
+      is_mandatory:ruleForm.is_mandatory,is_active:true
+    });
+    if(error)notify('error','Eligibility rule not saved: '+error.message);
+    else {setRuleForm({lender_product_id:'',rule_code:'',rule_name:'',rule_category:'income',field_key:'',operator:'gte',rule_value:'',is_mandatory:true});notify('success','Eligibility rule saved.');await refresh();}
+    setBusy(false);
+  }
+
+  async function runEligibility(row){
+    setBusy(true);
+    const {error}=await supabase.rpc('evaluate_lender_eligibility',{p_submission_id:row.id,p_notes:null});
+    if(error)notify('error','Eligibility assessment failed: '+error.message);
+    else {notify('success','Eligibility assessment completed.');await refresh();}
+    setBusy(false);
   }
 
   async function saveLender(e){
@@ -224,6 +261,7 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
     <div className="lm-tabs">
       <button className={tab==='pipeline'?'active':''} onClick={()=>setTab('pipeline')}>Loan Pipeline</button>
       <button className={tab==='verification'?'active':''} onClick={()=>setTab('verification')}>Verification</button>
+      <button className={tab==='eligibility'?'active':''} onClick={()=>setTab('eligibility')}>Eligibility</button>
       <button className={tab==='visits'?'active':''} onClick={()=>setTab('visits')}>Field Visits</button>
       <button className={tab==='lenders'?'active':''} onClick={()=>setTab('lenders')}>Lender Master</button>
     </div>
@@ -253,6 +291,7 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
           </div>
           <button type="button" className="secondary" disabled={busy} onClick={()=>saveLoanTerms(row)}>Save lender terms</button>
           <label>Pipeline stage<select value={row.pipeline_stage} disabled={busy} onChange={e=>updateStage(row,e.target.value)}>{STAGES.map(x=><option key={x} value={x}>{pretty(x)}</option>)}</select></label>
+          <button type="button" className="secondary" disabled={busy||!row.lender_product_id} onClick={()=>runEligibility(row)}>Run lender eligibility check</button>
           <button type="button" className="secondary" onClick={()=>loadHistory(row.id)}>View stage history</button>
           <div className="lm-checks">{checks.filter(c=>c.submission_id===row.id).map(c=><span key={c.id}>{pretty(c.verification_type)}: {pretty(c.verification_status)}</span>)}</div>
         </article>})}
@@ -270,6 +309,25 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
         </form>
       </section>
       <section className="lm-card"><h2>Verification checklist</h2>{checks.length?checks.map(c=><article className="lm-submission" key={c.id}><div className="lm-row"><b>{pretty(c.verification_type)}</b><span className="lm-stage">{pretty(c.verification_status)}</span></div><small>{lenderMap.get(submissions.find(s=>s.id===c.submission_id)?.lender_id)?.lender_name||'Lender'} · {c.is_mandatory?'Mandatory':'Optional'}</small><label>Status<select value={c.verification_status} disabled={busy} onChange={e=>updateVerification(c,e.target.value)}>{['pending','in_progress','verified','rejected','waived'].map(x=><option key={x} value={x}>{pretty(x)}</option>)}</select></label>{c.review_notes&&<p>{c.review_notes}</p>}{c.checked_at&&<small>Checked: {new Date(c.checked_at).toLocaleString()}</small>}</article>):<p className="lm-muted">No verification checks recorded yet.</p>}</section>
+    </>}
+
+    {tab==='eligibility'&&<>
+      {isAdmin&&<section className="lm-card"><h2>Configure lender eligibility rule</h2><p className="lm-muted">Field key must exactly match a key in the service application's saved form data. Use JSON value type for arrays such as [18,60].</p>
+        <form className="lm-form" onSubmit={saveEligibilityRule}>
+          <label>Lender product<select required value={ruleForm.lender_product_id} onChange={e=>setRuleForm(v=>({...v,lender_product_id:e.target.value}))}><option value="">Select product</option>{products.map(p=><option key={p.id} value={p.id}>{lenderMap.get(p.lender_id)?.lender_name||'Lender'} · {p.product_name}</option>)}</select></label>
+          <label>Rule code<input required value={ruleForm.rule_code} onChange={e=>setRuleForm(v=>({...v,rule_code:e.target.value}))}/></label>
+          <label>Rule name<input required value={ruleForm.rule_name} onChange={e=>setRuleForm(v=>({...v,rule_name:e.target.value}))}/></label>
+          <label>Category<input required value={ruleForm.rule_category} onChange={e=>setRuleForm(v=>({...v,rule_category:e.target.value}))}/></label>
+          <label>Application field key<input required placeholder="e.g. monthly_income" value={ruleForm.field_key} onChange={e=>setRuleForm(v=>({...v,field_key:e.target.value}))}/></label>
+          <label>Operator<select value={ruleForm.operator} onChange={e=>setRuleForm(v=>({...v,operator:e.target.value}))}>{['eq','neq','gt','gte','lt','lte','in','not_in','contains','exists','not_exists','between'].map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+          <label>Rule value type<select value={ruleValueType} onChange={e=>setRuleValueType(e.target.value)}><option value="number">Number</option><option value="text">Text</option><option value="json">JSON array / value</option></select></label>
+          <label>Rule value<input value={ruleForm.rule_value} disabled={['exists','not_exists'].includes(ruleForm.operator)} placeholder={ruleValueType==='json'?'[18,60]':ruleValueType==='number'?'30000':'salaried'} onChange={e=>setRuleForm(v=>({...v,rule_value:e.target.value}))}/></label>
+          <label className="lm-check-label"><input type="checkbox" checked={ruleForm.is_mandatory} onChange={e=>setRuleForm(v=>({...v,is_mandatory:e.target.checked}))}/> Mandatory rule</label>
+          <button disabled={busy||!products.length}>Save eligibility rule</button>
+        </form>
+      </section>}
+      <section className="lm-card"><h2>Configured lender rules ({eligibilityRules.length})</h2>{eligibilityRules.length?eligibilityRules.map(r=><article className="lm-submission" key={r.id}><b>{r.rule_name}</b><small>{productMap.get(r.lender_product_id)?.product_name||'Lender product'} · {r.rule_category} · {r.field_key}</small><p>{r.operator} {JSON.stringify(r.rule_value)} · {r.is_mandatory?'Mandatory':'Optional'} · {r.is_active?'Active':'Inactive'}</p></article>):<p className="lm-muted">No lender eligibility rules configured. Assessments will be marked review required until rules are added.</p>}</section>
+      <section className="lm-card"><h2>Eligibility assessment history</h2>{assessments.length?assessments.map(a=><article className="lm-submission" key={a.id}><div className="lm-row"><b>{lenderMap.get(submissions.find(s=>s.id===a.loan_submission_id)?.lender_id)?.lender_name||productMap.get(a.lender_product_id)?.product_name||'Lender'}</b><span className="lm-stage">{pretty(a.assessment_status)}</span></div><small>{new Date(a.assessed_at).toLocaleString()} · Matched {a.matched_rules?.length||0} · Failed {a.failed_rules?.length||0}</small>{a.failed_rules?.length>0&&<ul>{a.failed_rules.map((r,i)=><li key={r.rule_id||i}>{r.rule_name}: actual {JSON.stringify(r.actual)}; expected {JSON.stringify(r.expected)}{r.mandatory?' · Mandatory':''}</li>)}</ul>}{a.assessment_notes&&<p>{a.assessment_notes}</p>}</article>):<p className="lm-muted">No eligibility assessments recorded.</p>}</section>
     </>}
 
     {tab==='visits'&&<>
