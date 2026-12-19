@@ -5,7 +5,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 const ROLE_LABELS = { super_admin: 'Super Admin', business_owner: 'Business Owner', partner: 'Business Partner', staff: 'Staff' };
-const STATUSES = ['new', 'follow_up', 'interested', 'converted', 'lost'];
+const STATUSES = ['new', 'contacted', 'interested', 'not_interested', 'documents_pending', 'qualified', 'submitted', 'on_hold', 'converted', 'rejected', 'lost'];
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -145,7 +145,7 @@ export default function App() {
   }
 
   async function updateStatus(lead) {
-    const next = window.prompt('Enter status: new, follow_up, interested, converted, lost', lead.lead_status);
+    const next = window.prompt('Enter status: new, contacted, interested, not_interested, documents_pending, qualified, submitted, on_hold, converted, rejected, lost', lead.lead_status);
     if (next === null) return;
     if (!STATUSES.includes(next.trim())) { setNotice({ type: 'error', text: 'Invalid status.' }); return; }
     const { error } = await supabase.from('leads').update({ lead_status: next.trim(), updated_at: new Date().toISOString() }).eq('id', lead.id);
@@ -204,7 +204,7 @@ export default function App() {
             <label>Service category *<select value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value, subcategory_id: '', service_id: '' })} required><option value="">Select category</option>{categories.map(x => <option key={x.id} value={x.id}>{x.category_name}</option>)}</select></label>
             <label>Service subcategory *<select value={form.subcategory_id} onChange={e => setForm({ ...form, subcategory_id: e.target.value, service_id: '' })} required disabled={!form.category_id}><option value="">Select subcategory</option>{subcategories.filter(x => x.category_id === form.category_id).map(x => <option key={x.id} value={x.id}>{x.subcategory_name}</option>)}</select></label>
             <label>Service *<select value={form.service_id} onChange={e => setForm({ ...form, service_id: e.target.value })} required disabled={!form.subcategory_id}><option value="">Select service</option>{services.filter(x => x.subcategory_id === form.subcategory_id).map(x => <option key={x.id} value={x.id}>{x.service_name}</option>)}</select></label>
-            <label>Lead status<select value={form.lead_status} onChange={e => setForm({ ...form, lead_status: e.target.value })}>{STATUSES.map(x => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></label>
+            <label>Lead status<select value={form.lead_status} onChange={e => setForm({ ...form, lead_status: e.target.value })}>{STATUSES.map(x => <option key={x} value={x}>{x.replaceAll('_', ' ')}</option>)}</select></label>
             <label>Next follow-up<input type="date" value={form.next_followup_at} onChange={e => setForm({ ...form, next_followup_at: e.target.value })} /></label>
             <label>Notes<textarea rows="3" value={form.lead_description} onChange={e => setForm({ ...form, lead_description: e.target.value })} /></label>
             <button disabled={busy}>{busy ? 'Saving…' : 'Save customer lead'}</button>
