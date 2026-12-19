@@ -1,16 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220">
-<rect width="760" height="220" fill="white" fill-opacity="0"/>
-<g transform="translate(8 5)">
-<path d="M95 42 20 128 95 210 170 128 145 101 95 158 50 128Z" fill="#102747"/>
-<path d="m43 111 52 59 52-59-16-15-36 39-36-39Z" fill="#0874cf"/>
-<path d="m62 110 33 39 33-39-12-11-21 24-21-24Z" fill="#f28c28"/>
-<path d="M70 12h52v12H70zm0 20h52v12H70z" fill="#f28c28"/>
-<path d="M96 20v64l24 29" stroke="#f28c28" stroke-width="17" fill="none" stroke-linecap="square"/>
-<path d="M65 39h68M65 56h68" stroke="#f28c28" stroke-width="9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 340" role="img" aria-labelledby="title">
+<title id="title">Vertex FinCare</title>
+<g transform="translate(8 4)">
+  <path d="M145 78 22 204 145 329 268 204 235 168 145 260 55 168Z" fill="#102747"/>
+  <path d="m56 177 89 91 89-91-28-29-61 63-61-63Z" fill="#0874cf"/>
+  <path d="m82 183 63 65 63-65-22-22-41 42-41-42Z" fill="#f28c28"/>
+  <path d="M104 24h83v18h-83zm0 31h83v18h-83z" fill="#f28c28"/>
+  <path d="M145 38v126l44 49" fill="none" stroke="#f28c28" stroke-width="24" stroke-linecap="square" stroke-linejoin="round"/>
+  <path d="M91 77h110M91 99h110" fill="none" stroke="#f28c28" stroke-width="12"/>
 </g>
-<text x="220" y="105" font-family="Arial,sans-serif" font-size="82" font-weight="800" letter-spacing="3" fill="#102747">VERTEX</text>
-<path d="m690 28-24 34" stroke="#f28c28" stroke-width="12"/>
-<text x="300" y="180" font-family="Arial,sans-serif" font-size="58" font-weight="800" letter-spacing="1" fill="#f28c28">FIN</text>
-<text x="410" y="180" font-family="Arial,sans-serif" font-size="58" font-weight="800" letter-spacing="1" fill="#0874cf">CARE</text>
-<path d="M250 155h32M680 155h42" stroke="#f28c28" stroke-width="4"/>
+<text x="330" y="178" font-family="Arial,Helvetica,sans-serif" font-size="132" font-weight="800" letter-spacing="3" fill="#102747">VERTEX</text>
+<path d="m955 62-39 54" stroke="#f28c28" stroke-width="16"/>
+<path d="M340 232h72" stroke="#f28c28" stroke-width="8"/>
+<text x="430" y="296" font-family="Arial,Helvetica,sans-serif" font-size="96" font-weight="800" letter-spacing="1" fill="#f28c28">FIN</text>
+<text x="598" y="296" font-family="Arial,Helvetica,sans-serif" font-size="96" font-weight="800" letter-spacing="1" fill="#0874cf">CARE</text>
+<path d="M905 270h64" stroke="#0874cf" stroke-width="8"/>
 </svg>
