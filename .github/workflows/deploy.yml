@@ -1,4 +1,4 @@
-name: Deploy Vertex FinCare BizOS
+name: Build and Deploy Vertex FinCare BizOS
 on:
   push:
     branches: [main, bizos-react-admin]
@@ -25,9 +25,11 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: dist
   deploy:
+    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
