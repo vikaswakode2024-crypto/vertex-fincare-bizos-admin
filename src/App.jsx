@@ -17,6 +17,9 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetEmailSent, setResetEmailSent] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [categories, setCategories] = useState([]);
   const [subcategories, setSubcategories] = useState([]);
   const [services, setServices] = useState([]);
@@ -38,7 +41,8 @@ export default function App() {
       catch (e) { setNotice({ type: 'error', text: e.message }); }
       finally { if (active) setBooting(false); }
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
       if (!active) return;
       if (!nextSession) { setSession(null); setRole(null); setLeads([]); setPage('Dashboard'); }
       else setSession(nextSession);
@@ -84,6 +88,22 @@ export default function App() {
       if (error) throw error;
       setResetEmailSent(true);
       setNotice({ type: 'success', text: 'If the account exists, a password reset link has been sent.' });
+    } catch (error) { setNotice({ type: 'error', text: error.message }); }
+    finally { setBusy(false); }
+  }
+
+  async function updateRecoveredPassword(event) {
+    event.preventDefault();
+    if (newPassword.length < 8) { setNotice({ type: 'error', text: 'Use at least 8 characters for the new password.' }); return; }
+    if (newPassword !== confirmPassword) { setNotice({ type: 'error', text: 'Passwords do not match.' }); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setRecoveryMode(false); setNewPassword(''); setConfirmPassword(''); setPassword('');
+      setNotice({ type: 'success', text: 'Password updated. You can now continue to your workspace.' });
+      const { data } = await supabase.auth.getSession();
+      if (data.session) await authorize(data.session);
     } catch (error) { setNotice({ type: 'error', text: error.message }); }
     finally { setBusy(false); }
   }
@@ -167,6 +187,16 @@ export default function App() {
 
   if (!supabase) return <main className="login-wrap"><section className="login"><Brand /><h1>Configuration required</h1><p>Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in GitHub Actions repository variables.</p></section></main>;
   if (booting) return <main className="login-wrap"><div className="loading">Loading secure workspace…</div></main>;
+
+  if (recoveryMode && user) return (
+    <main className="login-wrap"><form className="login" onSubmit={updateRecoveredPassword}>
+      <Brand /><span className="eyebrow">ACCOUNT RECOVERY</span><h1>Set a new password.</h1>
+      <p>Choose a new password for your Vertex FinCare account.</p>
+      <label>New password<input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} minLength={8} autoComplete="new-password" required /></label>
+      <label>Confirm new password<input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} minLength={8} autoComplete="new-password" required /></label>
+      <button disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button><Notice notice={notice} />
+    </form></main>
+  );
 
   if (!user) return (
     <main className="login-wrap"><form className="login" onSubmit={login}>
