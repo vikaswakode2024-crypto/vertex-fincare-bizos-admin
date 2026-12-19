@@ -26,3 +26,25 @@ body,.shell{background:var(--page-bg,#f4f6fa);color:var(--text,#172235)}
 .custom-colors label{font-size:11px;margin:5px 0}
 .custom-colors input[type=color]{height:39px;padding:3px;margin-top:5px;cursor:pointer}
 @media(max-width:650px){.theme-presets{grid-template-columns:repeat(2,minmax(0,1fr))}.custom-colors{grid-template-columns:repeat(2,minmax(0,1fr))}.header-actions{gap:4px}.theme-toggle{margin-right:5px;padding:6px 8px}.shell header{font-size:10px}}
+
+/* Tablet and phone layout: never squeeze CRM into two columns */
+@media (max-width: 1000px) {
+  .shell aside { position: static; inset: auto; width: 100%; min-height: 0; padding: 9px 10px; display: flex; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; }
+  .shell aside .brand { flex: 0 0 125px; margin: 0 5px 0 0; padding: 0; border: 0; gap: 2px; }
+  .shell aside .brand img { width: 125px; max-height: 32px; }
+  .shell aside .brand-caption { font-size: 8px; }
+  .shell aside > small, .shell aside .disabled, .shell aside footer { display: none; }
+  .shell aside > button { flex: 0 0 auto; width: auto; white-space: nowrap; padding: 9px 10px; }
+  .shell main { margin: 0; min-width: 0; }
+  .content { padding: 18px 14px; }
+  .crm { grid-template-columns: minmax(0,1fr); }
+  .crm > .card { min-width: 0; }
+  .theme-presets { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .custom-colors { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 420px) {
+  .shell aside .brand { flex-basis: 105px; }
+  .shell aside .brand img { width: 105px; }
+  .shell aside > button { font-size: 10px; padding: 8px; }
+  .content { padding: 13px 10px; }
+}
