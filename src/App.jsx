@@ -359,7 +359,7 @@ export default function App() {
     if (missing.length) { setNotice({ type: 'error', text: 'Complete required service fields: ' + missing.map(x => x.field_label).join(', ') }); return; }
     const serviceDetails = serviceFields.length ? '\nSERVICE DETAILS\n' + serviceFields.map(x => x.field_label + ': ' + (serviceAnswers[x.field_key] ?? '')).join('\n') : '';
     setBusy(true); setNotice({ type: '', text: '' });
-    const { error } = await supabase.rpc('create_crm_lead', {
+    const { data: leadId, error } = await supabase.rpc('create_crm_lead', {
       p_customer_name: form.customer_name.trim().toUpperCase(),
       p_mobile_number: form.mobile_number,
       p_email: form.email.trim().toLowerCase() || null,
@@ -370,7 +370,25 @@ export default function App() {
     });
     if (error) setNotice({ type: 'error', text: 'Lead not saved: ' + error.message });
     else {
-      setNotice({ type: 'success', text: 'Customer and lead saved successfully.' });
+      if (serviceDocuments.length) {
+        const checklistRows = serviceDocuments.map(doc => ({
+          lead_id: leadId,
+          document_rule_id: doc.id,
+          document_name: doc.document_name,
+          is_mandatory: !!doc.is_mandatory,
+          is_collected: !!checkedDocuments[doc.id],
+          created_by: user.id,
+          collected_at: checkedDocuments[doc.id] ? new Date().toISOString() : null
+        }));
+        const { error: checklistError } = await supabase.from('lead_document_checklist').insert(checklistRows);
+        if (checklistError) {
+          setNotice({ type: 'error', text: 'Lead saved, but document checklist could not be saved: ' + checklistError.message });
+        } else {
+          setNotice({ type: 'success', text: 'Customer, lead and document checklist saved successfully.' });
+        }
+      } else {
+        setNotice({ type: 'success', text: 'Customer and lead saved successfully.' });
+      }
       setForm({ customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
       setServiceAnswers({}); setCheckedDocuments({});
       await loadLeads();
