@@ -57,7 +57,7 @@ export default function App() {
   const [targetForm, setTargetForm] = useState({ staff_user_id: '', target_received_commission: '', period_start: new Date().toISOString().slice(0, 7) + '-01', period_end: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10) });
   const [receiptForm, setReceiptForm] = useState({ lead_id: '', gross_amount: '', received_at: new Date().toISOString().slice(0, 10), generator_user_id: '', converter_user_id: '', receipt_reference: '', notes: '' });
   const [revenueBusy, setRevenueBusy] = useState(false);
-  const [form, setForm] = useState({ customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+  const [form, setForm] = useState({ first_name: '', middle_name: '', last_name: '', customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
 
   useEffect(() => { localStorage.setItem('vertex-bizos-theme', JSON.stringify(theme)); }, [theme]);
   function selectTheme(preset) { setTheme({ ...preset }); }
@@ -360,7 +360,10 @@ export default function App() {
     const serviceDetails = serviceFields.length ? '\nSERVICE DETAILS\n' + serviceFields.map(x => x.field_label + ': ' + (serviceAnswers[x.field_key] ?? '')).join('\n') : '';
     setBusy(true); setNotice({ type: '', text: '' });
     const { data: leadId, error } = await supabase.rpc('create_crm_lead', {
-      p_customer_name: form.customer_name.trim().toUpperCase(),
+      p_customer_name: [form.first_name, form.middle_name, form.last_name].filter(x => x.trim()).join(' ').toUpperCase(),
+      p_first_name: form.first_name.trim().toUpperCase(),
+      p_middle_name: form.middle_name.trim().toUpperCase() || null,
+      p_last_name: form.last_name.trim().toUpperCase(),
       p_mobile_number: form.mobile_number,
       p_email: form.email.trim().toLowerCase() || null,
       p_service_id: form.service_id,
@@ -389,7 +392,7 @@ export default function App() {
       } else {
         setNotice({ type: 'success', text: 'Customer and lead saved successfully.' });
       }
-      setForm({ customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+      setForm({ first_name: '', middle_name: '', last_name: '', customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
       setServiceAnswers({}); setCheckedDocuments({});
       await loadLeads();
     }
@@ -519,7 +522,9 @@ export default function App() {
           </>}
         </> : <><div className="heading"><div><span className="eyebrow">CUSTOMER MANAGEMENT</span><h1>CRM & Leads</h1></div><button className="secondary" onClick={() => setPage('Dashboard')}>← Dashboard</button></div>
           <div className="crm"><form className="card" onSubmit={saveLead}><h2>Add a lead</h2>
-            <label>Customer name *<input value={form.customer_name} onChange={e => setForm({ ...form, customer_name: e.target.value })} maxLength="120" required /></label>
+            <label>First name *<input value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value })} maxLength="60" autoComplete="given-name" required /></label>
+            <label>Middle name<input value={form.middle_name} onChange={e => setForm({ ...form, middle_name: e.target.value })} maxLength="60" /></label>
+            <label>Last name *<input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} maxLength="60" autoComplete="family-name" required /></label>
             <label>Mobile number *<input value={form.mobile_number} onChange={e => setForm({ ...form, mobile_number: e.target.value.replace(/\D/g, '').slice(0, 10) })} inputMode="numeric" maxLength="10" placeholder="10-digit mobile" required /></label>
             <label>Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></label>
             <label>Service category *<select value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value, subcategory_id: '', service_id: '' })} required><option value="">Select category</option>{categories.map(x => <option key={x.id} value={x.id}>{x.category_name}</option>)}</select></label>
