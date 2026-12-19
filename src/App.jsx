@@ -428,6 +428,10 @@ export default function App() {
   async function saveLead(event) {
     event.preventDefault();
     if (!form.first_name.trim() || !form.last_name.trim()) { setNotice({ type: 'error', text: 'First name and last name are required.' }); return; }
+    const validPersonName = value => /^[\p{L}\p{M}]+(?:[ .’'-][\p{L}\p{M}]+)*$/u.test(value.trim());
+    if (![form.first_name, form.middle_name, form.last_name].every(value => !value.trim() || validPersonName(value))) {
+      setNotice({ type: 'error', text: 'Name fields can contain letters only (spaces, hyphen, apostrophe and initials are allowed). Numbers and symbols are not allowed.' }); return;
+    }
     if (!/^\d{10}$/.test(form.mobile_number)) {
       setNotice({ type: 'error', text: 'Mobile number must contain exactly 10 digits.' }); return;
     }
@@ -656,9 +660,9 @@ export default function App() {
           </>}
         </> : <><div className="heading"><div><span className="eyebrow">CUSTOMER MANAGEMENT</span><h1>CRM & Leads</h1></div><button className="secondary" onClick={() => setPage('Dashboard')}>← Dashboard</button></div>
           <div className="crm">{savedLeadSummary && <section className="saved-lead-banner"><div><span className="eyebrow">LEAD SAVED SUCCESSFULLY</span><b>{savedLeadSummary.name}</b><small>Customer ID: <b>{savedLeadSummary.customerCode || "Loading…"}</b> · {savedLeadSummary.mobile} · Lead ID: {savedLeadSummary.id.slice(0,8).toUpperCase()}</small></div><div className="saved-status"><small>Current lead status</small><strong>{savedLeadSummary.status.replaceAll('_',' ')}</strong></div></section>}<form className="card" onSubmit={saveLead}><h2>Add a lead</h2><div className="customer-name-row">
-            <label>First name *<input value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value })} maxLength="60" autoComplete="given-name" required /></label>
-            <label>Middle name<input value={form.middle_name} onChange={e => setForm({ ...form, middle_name: e.target.value })} maxLength="60" /></label>
-            <label>Last name *<input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} maxLength="60" autoComplete="family-name" required /></label></div>
+            <label>First name *<input value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value.replace(/[^\\p{L}\\p{M} .’'-]/gu, '').replace(/\\s{2,}/g, ' ') })} maxLength="60" autoComplete="given-name" pattern="[\\p{L}\\p{M} .’'-]+" title="Letters only; spaces, hyphen, apostrophe and initials are allowed." required /></label>
+            <label>Middle name<input value={form.middle_name} onChange={e => setForm({ ...form, middle_name: e.target.value.replace(/[^\\p{L}\\p{M} .’'-]/gu, '').replace(/\\s{2,}/g, ' ') })} maxLength="60" pattern="[\\p{L}\\p{M} .’'-]*" title="Letters only; spaces, hyphen, apostrophe and initials are allowed." /></label>
+            <label>Last name *<input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value.replace(/[^\\p{L}\\p{M} .’'-]/gu, '').replace(/\\s{2,}/g, ' ') })} maxLength="60" autoComplete="family-name" pattern="[\\p{L}\\p{M} .’'-]+" title="Letters only; spaces, hyphen, apostrophe and initials are allowed." required /></label></div>
             <label>Mobile number *<input value={form.mobile_number} onChange={e => setForm({ ...form, mobile_number: e.target.value.replace(/\D/g, '').slice(0, 10) })} inputMode="numeric" maxLength="10" placeholder="10-digit mobile" required /></label>
             <label>Email ID<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value.trimStart() })} maxLength="254" autoComplete="email" pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$" placeholder="name@example.com" /></label>
             <section className="service-form"><h3>Customer Location (All India)</h3>
