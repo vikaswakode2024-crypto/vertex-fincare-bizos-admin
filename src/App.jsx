@@ -663,6 +663,7 @@ export default function App() {
             <label>First name *<input value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value.replace(/[^\p{L}\p{M}]/gu, '') })} maxLength="60" autoComplete="given-name" required /></label>
             <label>Middle name<input value={form.middle_name} onChange={e => setForm({ ...form, middle_name: e.target.value.replace(/[^\p{L}\p{M}]/gu, '') })} maxLength="60" /></label>
             <label>Last name *<input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value.replace(/[^\p{L}\p{M}]/gu, '') })} maxLength="60" autoComplete="family-name" required /></label></div>
+            <label>Full name (Automatically generated)<input value={[form.first_name, form.middle_name, form.last_name].filter(Boolean).join(' ').toUpperCase()} readOnly placeholder="Full name will appear here" /></label>
             <label>Mobile number *<input value={form.mobile_number} onChange={e => setForm({ ...form, mobile_number: e.target.value.replace(/\D/g, '').slice(0, 10) })} inputMode="numeric" maxLength="10" placeholder="10-digit mobile" required /></label>
             <label>Email ID<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value.trimStart() })} maxLength="254" autoComplete="email" pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$" placeholder="name@example.com" /></label>
             <section className="service-form"><h3>Customer Location (All India)</h3>
