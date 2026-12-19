@@ -23,6 +23,10 @@ export default function App() {
   const [categories, setCategories] = useState([]);
   const [subcategories, setSubcategories] = useState([]);
   const [services, setServices] = useState([]);
+  const [serviceFields, setServiceFields] = useState([]);
+  const [serviceDocuments, setServiceDocuments] = useState([]);
+  const [serviceAnswers, setServiceAnswers] = useState({});
+  const [checkedDocuments, setCheckedDocuments] = useState({});
   const [leads, setLeads] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -130,6 +134,17 @@ export default function App() {
     const error = cats.error || subs.error || svcs.error;
     if (error) { setNotice({ type: 'error', text: 'Service master could not load: ' + error.message }); return; }
     setCategories(cats.data || []); setSubcategories(subs.data || []); setServices(svcs.data || []);
+  }
+
+  async function loadSelectedServiceDetails(serviceId) {
+    setServiceFields([]); setServiceDocuments([]); setServiceAnswers({}); setCheckedDocuments({});
+    if (!serviceId) return;
+    const [fields, docs] = await Promise.all([
+      supabase.from('service_fields').select('id,field_key,field_label,field_type,options,is_required,display_order').eq('service_id', serviceId).order('display_order'),
+      supabase.from('service_document_rules').select('id,document_name,description,is_mandatory,display_order').eq('service_id', serviceId).order('display_order')
+    ]);
+    if (fields.error || docs.error) { setNotice({ type: 'error', text: 'Service form could not load: ' + (fields.error || docs.error).message }); return; }
+    setServiceFields(fields.data || []); setServiceDocuments(docs.data || []);
   }
 
   async function loadLeads() {
@@ -296,6 +311,9 @@ export default function App() {
       setNotice({ type: 'error', text: 'Mobile number must contain exactly 10 digits.' }); return;
     }
     if (!form.service_id) { setNotice({ type: 'error', text: 'Select a service.' }); return; }
+    const missing = serviceFields.filter(x => x.is_required && !String(serviceAnswers[x.field_key] ?? '').trim());
+    if (missing.length) { setNotice({ type: 'error', text: 'Complete required service fields: ' + missing.map(x => x.field_label).join(', ') }); return; }
+    const serviceDetails = serviceFields.length ? '\nSERVICE DETAILS\n' + serviceFields.map(x => x.field_label + ': ' + (serviceAnswers[x.field_key] ?? '')).join('\n') : '';
     setBusy(true); setNotice({ type: '', text: '' });
     const { error } = await supabase.rpc('create_crm_lead', {
       p_customer_name: form.customer_name.trim().toUpperCase(),
@@ -304,12 +322,13 @@ export default function App() {
       p_service_id: form.service_id,
       p_lead_status: form.lead_status,
       p_next_followup_at: form.next_followup_at ? new Date(form.next_followup_at + 'T12:00:00').toISOString() : null,
-      p_lead_description: form.lead_description.trim() || null
+      p_lead_description: (form.lead_description.trim() + serviceDetails).trim() || null
     });
     if (error) setNotice({ type: 'error', text: 'Lead not saved: ' + error.message });
     else {
       setNotice({ type: 'success', text: 'Customer and lead saved successfully.' });
       setForm({ customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+      setServiceAnswers({}); setCheckedDocuments({});
       await loadLeads();
     }
     setBusy(false);
@@ -441,7 +460,9 @@ export default function App() {
             <label>Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></label>
             <label>Service category *<select value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value, subcategory_id: '', service_id: '' })} required><option value="">Select category</option>{categories.map(x => <option key={x.id} value={x.id}>{x.category_name}</option>)}</select></label>
             <label>Service subcategory *<select value={form.subcategory_id} onChange={e => setForm({ ...form, subcategory_id: e.target.value, service_id: '' })} required disabled={!form.category_id}><option value="">Select subcategory</option>{subcategories.filter(x => x.category_id === form.category_id).map(x => <option key={x.id} value={x.id}>{x.subcategory_name}</option>)}</select></label>
-            <label>Service *<select value={form.service_id} onChange={e => setForm({ ...form, service_id: e.target.value })} required disabled={!form.subcategory_id}><option value="">Select service</option>{services.filter(x => x.subcategory_id === form.subcategory_id).map(x => <option key={x.id} value={x.id}>{x.service_name}</option>)}</select></label>
+            <label>Service *<select value={form.service_id} onChange={e => { const id = e.target.value; setForm({ ...form, service_id: id }); loadSelectedServiceDetails(id); }} required disabled={!form.subcategory_id}><option value="">Select service</option>{services.filter(x => x.subcategory_id === form.subcategory_id).map(x => <option key={x.id} value={x.id}>{x.service_name}</option>)}</select></label>
+            {!!serviceFields.length && <section className="service-form"><h3>Service-specific details</h3>{serviceFields.map(field => <label key={field.id}>{field.field_label}{field.is_required ? ' *' : ''}{['select','radio'].includes(field.field_type) ? <select required={field.is_required} value={serviceAnswers[field.field_key] || ''} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: e.target.value }))}><option value="">Select</option>{(Array.isArray(field.options) ? field.options : []).map((o,i) => <option key={i} value={typeof o === 'string' ? o : o.value ?? o.label}>{typeof o === 'string' ? o : o.label ?? o.value}</option>)}</select> : field.field_type === 'textarea' ? <textarea required={field.is_required} value={serviceAnswers[field.field_key] || ''} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: e.target.value }))} /> : field.field_type === 'checkbox' ? <input type="checkbox" checked={serviceAnswers[field.field_key] === 'true'} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: String(e.target.checked) }))} /> : <input type={['number','email','date','tel','url'].includes(field.field_type) ? field.field_type : 'text'} required={field.is_required} value={serviceAnswers[field.field_key] || ''} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: e.target.value }))} />}</label>)}</section>}
+            {!!serviceDocuments.length && <section className="service-form"><h3>Document checklist</h3>{serviceDocuments.map(doc => <label className="document-check" key={doc.id}><input type="checkbox" checked={!!checkedDocuments[doc.id]} onChange={e => setCheckedDocuments(v => ({ ...v, [doc.id]: e.target.checked }))} /><span>{doc.document_name}{doc.is_mandatory ? ' *' : ' (Optional)'}</span></label>)}</section>}
             <label>Lead status<select value={form.lead_status} onChange={e => setForm({ ...form, lead_status: e.target.value })}>{STATUSES.map(x => <option key={x} value={x}>{x.replaceAll('_', ' ')}</option>)}</select></label>
             <label>Next follow-up<input type="date" value={form.next_followup_at} onChange={e => setForm({ ...form, next_followup_at: e.target.value })} /></label>
             <label>Notes<textarea rows="3" value={form.lead_description} onChange={e => setForm({ ...form, lead_description: e.target.value })} /></label>
