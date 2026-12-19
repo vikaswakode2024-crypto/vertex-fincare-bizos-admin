@@ -28,6 +28,8 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [statusEdits, setStatusEdits] = useState({});
   const [updatingLeadId, setUpdatingLeadId] = useState(null);
+  const [financeData, setFinanceData] = useState({ transactions: [], expenses: [], commissions: [], incentives: [], salaries: [] });
+  const [financeLoading, setFinanceLoading] = useState(false);
   const [form, setForm] = useState({ customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
 
   const user = session?.user;
@@ -141,6 +143,39 @@ export default function App() {
     setLeads((data || []).map(x => ({ ...x, customer: customerMap.get(x.customer_id), service: serviceMap.get(x.service_id) })));
   }
 
+
+  async function loadFinance() {
+    setFinanceLoading(true);
+    const requests = isAdmin
+      ? [
+          supabase.from('financial_transactions').select('id,transaction_type,category,amount,transaction_date,payment_status,description').order('transaction_date', { ascending: false }).limit(100),
+          supabase.from('business_expenses').select('id,expense_category,description,amount,expense_date,payment_status').order('expense_date', { ascending: false }).limit(100),
+          supabase.from('commission_records').select('id,user_id,lead_id,commission_amount,commission_status,earned_at,received_at,notes').order('created_at', { ascending: false }).limit(100),
+          supabase.from('incentive_records').select('id,user_id,period_start,period_end,target_description,target_value,achieved_value,incentive_amount,incentive_status,earned_at,paid_at,notes').order('created_at', { ascending: false }).limit(100),
+          supabase.from('salary_records').select('id,user_id,period_start,period_end,salary_amount,salary_status,paid_at,notes').order('created_at', { ascending: false }).limit(100)
+        ]
+      : role === 'partner'
+      ? [
+          supabase.from('financial_transactions').select('id,transaction_type,category,amount,transaction_date,payment_status,description').order('transaction_date', { ascending: false }).limit(100),
+          Promise.resolve({ data: [], error: null }),
+          supabase.from('commission_records').select('id,user_id,lead_id,commission_amount,commission_status,earned_at,received_at,notes').order('created_at', { ascending: false }).limit(100),
+          supabase.from('incentive_records').select('id,user_id,period_start,period_end,target_description,target_value,achieved_value,incentive_amount,incentive_status,earned_at,paid_at,notes').order('created_at', { ascending: false }).limit(100),
+          Promise.resolve({ data: [], error: null })
+        ]
+      : [
+          supabase.from('financial_transactions').select('id,transaction_type,category,amount,transaction_date,payment_status,description').order('transaction_date', { ascending: false }).limit(100),
+          Promise.resolve({ data: [], error: null }),
+          Promise.resolve({ data: [], error: null }),
+          supabase.from('incentive_records').select('id,user_id,period_start,period_end,target_description,target_value,achieved_value,incentive_amount,incentive_status,earned_at,paid_at,notes').order('created_at', { ascending: false }).limit(100),
+          supabase.from('salary_records').select('id,user_id,period_start,period_end,salary_amount,salary_status,paid_at,notes').order('created_at', { ascending: false }).limit(100)
+        ];
+    const results = await Promise.all(requests);
+    const firstError = results.find(x => x.error)?.error;
+    if (firstError) setNotice({ type: 'error', text: 'Finance records could not load: ' + firstError.message });
+    setFinanceData({ transactions: results[0].data || [], expenses: results[1].data || [], commissions: results[2].data || [], incentives: results[3].data || [], salaries: results[4].data || [] });
+    setFinanceLoading(false);
+  }
+
   async function saveLead(event) {
     event.preventDefault();
     if (!/^\d{10}$/.test(form.mobile_number)) {
@@ -224,6 +259,7 @@ export default function App() {
     <aside><Brand /><small className="side-label">WORKSPACE</small>
       <button className={page === 'Dashboard' ? 'active' : ''} onClick={() => setPage('Dashboard')}>▦　Dashboard</button>
       <button className={page === 'CRM & Leads' ? 'active' : ''} onClick={() => setPage('CRM & Leads')}>♙　CRM & Leads</button>
+      <button className={page === 'Finance' ? 'active' : ''} onClick={() => { setPage('Finance'); loadFinance(); }}>₹　Finance</button>
       <small className="side-label">OPERATIONS</small>
       {['Loan Management', 'Insurance', 'Banking BC', 'Government Schemes', 'Tasks & Follow-ups', 'Documents', ...adminModules].map(x => <div className="disabled" key={x}>{x}<em>Planned</em></div>)}
       <footer><b>{ROLE_LABELS[role]}</b><small>{user.email}</small><button className="signout" onClick={logout}>Sign out</button></footer>
@@ -233,6 +269,18 @@ export default function App() {
         {page === 'Dashboard' ? <><div className="hero"><span className="eyebrow">CONTROL CENTER</span><h1>Business at a glance.</h1><p>Welcome to your Vertex FinCare workspace.</p><b className="role">{ROLE_LABELS[role]}</b></div>
           <div className="metrics"><Metric title="Visible CRM leads" value={leads.length} /><Metric title="New leads" value={leads.filter(x => x.lead_status === 'new').length} /><Metric title="Follow-ups" value={leads.filter(x => x.next_followup_at && new Date(x.next_followup_at) >= new Date()).length} /><Metric title="Converted" value={leads.filter(x => x.lead_status === 'converted').length} /></div>
           <h2>Business modules</h2><div className="modules"><button onClick={() => setPage('CRM & Leads')}><b>♙　CRM & Leads</b><small>Customer records and follow-ups</small><em>Open module →</em></button>{['Loan Management', 'Insurance', 'Banking BC', 'Government Schemes', 'Tasks & Follow-ups', 'Documents', ...adminModules].map(x => <div key={x}><b>{x}</b><small>Workflow setup pending</small><em>Coming next</em></div>)}</div>
+        </> : page === 'Finance' ? <>
+          <div className="heading"><div><span className="eyebrow">FINANCIAL VISIBILITY</span><h1>{isAdmin ? 'Company Finance' : 'My Earnings'}</h1></div><button className="secondary" onClick={loadFinance}>Refresh</button></div>
+          <p className="muted">{isAdmin ? 'Business-wide financial records. Access is still enforced by database Row Level Security.' : 'Only financial records permitted for your own account are displayed.'}</p>
+          {financeLoading ? <p className="empty">Loading financial records…</p> : <>
+            <div className="metrics"><Metric title="Transactions" value={financeData.transactions.length} /><Metric title={isAdmin ? 'Business expenses' : 'My commissions'} value={isAdmin ? financeData.expenses.length : financeData.commissions.length} /><Metric title="Incentive records" value={financeData.incentives.length} /><Metric title={isAdmin ? 'Salary records' : 'My salary records'} value={financeData.salaries.length} /></div>
+            {isAdmin && <section className="card"><h2>Business expenses</h2>{financeData.expenses.map(x => <article className="lead" key={x.id}><b>{x.expense_category} · ₹{Number(x.amount).toLocaleString('en-IN')}</b><p>{x.description}</p><small>{x.expense_date} · {x.payment_status}</small></article>)}{!financeData.expenses.length && <p className="empty">No expense records available.</p>}</section>}
+            {financeData.transactions.length > 0 && <section className="card"><h2>{isAdmin ? 'Business transactions' : 'My transactions'}</h2>{financeData.transactions.map(x => <article className="lead" key={x.id}><b>{x.category} · ₹{Number(x.amount).toLocaleString('en-IN')}</b><p>{x.description || x.transaction_type}</p><small>{x.transaction_date} · {x.payment_status}</small></article>)}</section>}
+            {financeData.commissions.length > 0 && <section className="card"><h2>{isAdmin ? 'Commission register' : 'My commissions'}</h2>{financeData.commissions.map(x => <article className="lead" key={x.id}><b>₹{Number(x.commission_amount).toLocaleString('en-IN')} · {x.commission_status}</b><p>{x.notes || 'Commission record'}</p><small>Earned: {x.earned_at ? new Date(x.earned_at).toLocaleDateString() : '—'} · Received: {x.received_at ? new Date(x.received_at).toLocaleDateString() : 'Pending'}</small></article>)}</section>}
+            {financeData.incentives.length > 0 && <section className="card"><h2>Incentives</h2>{financeData.incentives.map(x => <article className="lead" key={x.id}><b>₹{Number(x.incentive_amount).toLocaleString('en-IN')} · {x.incentive_status}</b><p>{x.target_description || 'Incentive'}</p><small>{x.period_start} to {x.period_end} · Paid: {x.paid_at ? new Date(x.paid_at).toLocaleDateString() : 'Pending'}</small></article>)}</section>}
+            {financeData.salaries.length > 0 && <section className="card"><h2>{isAdmin ? 'Salary register' : 'My salary records'}</h2>{financeData.salaries.map(x => <article className="lead" key={x.id}><b>₹{Number(x.salary_amount).toLocaleString('en-IN')} · {x.salary_status}</b><p>{x.notes || 'Salary record'}</p><small>{x.period_start} to {x.period_end} · Paid: {x.paid_at ? new Date(x.paid_at).toLocaleDateString() : 'Pending'}</small></article>)}</section>}
+            {!financeData.transactions.length && !financeData.expenses.length && !financeData.commissions.length && !financeData.incentives.length && !financeData.salaries.length && <p className="empty">No financial records are visible for this account yet.</p>}
+          </>}
         </> : <><div className="heading"><div><span className="eyebrow">CUSTOMER MANAGEMENT</span><h1>CRM & Leads</h1></div><button className="secondary" onClick={() => setPage('Dashboard')}>← Dashboard</button></div>
           <div className="crm"><form className="card" onSubmit={saveLead}><h2>Add a lead</h2>
             <label>Customer name *<input value={form.customer_name} onChange={e => setForm({ ...form, customer_name: e.target.value })} maxLength="120" required /></label>
