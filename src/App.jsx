@@ -696,7 +696,7 @@ export default function App() {
             </section>;
           })}
           {(!services.length || page==='Documents' || page==='Tasks & Follow-ups') && <section className="card"><h2>{page==='Documents'?'Document workspace':'Tasks & Follow-ups'}</h2><p className="muted">{page==='Documents'?'Document requirements are currently available inside each service lead and application checklist. Central file upload and storage workflow is not yet implemented.':'Follow-up dates and lead status are available in CRM. A separate task assignment, reminders and completion workflow is not yet implemented.'}</p><button onClick={()=>setPage('CRM & Leads')}>Open CRM & Leads</button></section>}
-        </> : {page === 'Team & Access' && isAdmin ? <>
+        </> : page === 'Team & Access' && isAdmin ? <>
           <div className="heading"><div><span className="eyebrow">ADMINISTRATION</span><h1>Team & Access</h1></div><button className="secondary" onClick={loadTeamManagement}>Refresh</button></div>
           <p className="muted">Manage team grouping for existing authorized BizOS accounts. This does not create login accounts or change system roles.</p>
           <section className="card"><h2>Create a team</h2><form className="target-form" onSubmit={createTeam}>
