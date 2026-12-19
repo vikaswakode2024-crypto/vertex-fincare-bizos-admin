@@ -32,6 +32,7 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
   const [receipts,setReceipts] = useState([]);
   const [eligibilityRules,setEligibilityRules] = useState([]);
   const [assessments,setAssessments] = useState([]);
+  const [reconciliations,setReconciliations] = useState({});
   const [ruleValueType,setRuleValueType] = useState('number');
   const [ruleForm,setRuleForm] = useState({lender_product_id:'',rule_code:'',rule_name:'',rule_category:'income',field_key:'',operator:'gte',rule_value:'',is_mandatory:true});
   const [history,setHistory] = useState([]);
@@ -60,7 +61,7 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
         supabase.from('lender_loan_products').select('id,lender_id,service_id,product_code,product_name,interest_rate_min,interest_rate_max,min_loan_amount,max_loan_amount,tenure_min_months,tenure_max_months,is_active').order('product_name'),
         supabase.from('service_catalog').select('id,service_name').eq('is_active',true).order('service_name'),
         supabase.from('service_applications').select('id,application_code,lead_id,customer_id,service_id,application_status,created_at').order('created_at',{ascending:false}).limit(300),
-        supabase.from('loan_lender_submissions').select('id,service_application_id,lender_id,lender_product_id,lender_application_reference,requested_amount,approved_amount,interest_rate,tenure_months,pipeline_stage,status_note,submitted_at,decision_at,disbursed_at,created_at').order('created_at',{ascending:false}).limit(300),
+        supabase.from('loan_lender_submissions').select('id,service_application_id,lender_id,lender_product_id,lender_application_reference,requested_amount,approved_amount,interest_rate,tenure_months,pipeline_stage,status_note,expected_commission_amount,submitted_at,decision_at,disbursed_at,created_at').order('created_at',{ascending:false}).limit(300),
         supabase.from('loan_verification_checks').select('id,submission_id,verification_type,verification_status,is_mandatory,review_notes,checked_by,checked_at,created_at').order('created_at',{ascending:false}).limit(500),
         supabase.from('loan_field_visits').select('id,lead_id,submission_id,assigned_to,scheduled_at,visit_type,visit_status,visit_address,visit_outcome,visit_notes,completed_at').order('scheduled_at',{ascending:false}).limit(300),
         isAdmin ? supabase.from('business_commission_receipts').select('id,lead_id,loan_submission_id,gross_amount,received_at,receipt_reference').order('received_at',{ascending:false}).limit(300) : Promise.resolve({data:[],error:null}),
@@ -178,6 +179,7 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
       approved_amount:edit.approved_amount===''?null:(edit.approved_amount==null?row.approved_amount:Number(edit.approved_amount)),
       interest_rate:edit.interest_rate===''?null:(edit.interest_rate==null?row.interest_rate:Number(edit.interest_rate)),
       tenure_months:edit.tenure_months===''?null:(edit.tenure_months==null?row.tenure_months:Number(edit.tenure_months)),
+      expected_commission_amount:edit.expected_commission_amount===''?null:(edit.expected_commission_amount==null?row.expected_commission_amount:Number(edit.expected_commission_amount)),
       lender_application_reference:edit.lender_application_reference==null?row.lender_application_reference:edit.lender_application_reference,
       updated_by:user.id
     }).eq('id',row.id);
@@ -239,6 +241,12 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
     setBusy(false);
   }
 
+  async function loadCommissionReconciliation(row){
+    const {data,error}=await supabase.rpc('get_loan_commission_reconciliation',{p_submission_id:row.id});
+    if(error)notify('error','Commission reconciliation failed: '+error.message);
+    else setReconciliations(v=>({...v,[row.id]:data?.[0]||null}));
+  }
+
   async function linkReceipt(e){
     e.preventDefault(); if(!isAdmin||!receiptLink.receipt_id||!receiptLink.submission_id)return;
     setBusy(true);
@@ -287,11 +295,14 @@ export default function LoanManagement({ supabase, user, role, leads = [], onNot
             <label>Approved amount (₹)<input type="number" min="0" step="0.01" value={termEdits[row.id]?.approved_amount??row.approved_amount??''} onChange={e=>setTermEdits(v=>({...v,[row.id]:{...v[row.id],approved_amount:e.target.value}}))}/></label>
             <label>Interest rate (%)<input type="number" min="0" max="100" step="0.01" value={termEdits[row.id]?.interest_rate??row.interest_rate??''} onChange={e=>setTermEdits(v=>({...v,[row.id]:{...v[row.id],interest_rate:e.target.value}}))}/></label>
             <label>Tenure (months)<input type="number" min="1" step="1" value={termEdits[row.id]?.tenure_months??row.tenure_months??''} onChange={e=>setTermEdits(v=>({...v,[row.id]:{...v[row.id],tenure_months:e.target.value}}))}/></label>
+            {isAdmin&&<label>Expected lender commission (₹)<input type="number" min="0" step="0.01" value={termEdits[row.id]?.expected_commission_amount??row.expected_commission_amount??''} onChange={e=>setTermEdits(v=>({...v,[row.id]:{...v[row.id],expected_commission_amount:e.target.value}}))}/></label>}
             <label>Lender application reference<input value={termEdits[row.id]?.lender_application_reference??row.lender_application_reference??''} onChange={e=>setTermEdits(v=>({...v,[row.id]:{...v[row.id],lender_application_reference:e.target.value}}))}/></label>
           </div>
           <button type="button" className="secondary" disabled={busy} onClick={()=>saveLoanTerms(row)}>Save lender terms</button>
           <label>Pipeline stage<select value={row.pipeline_stage} disabled={busy} onChange={e=>updateStage(row,e.target.value)}>{STAGES.map(x=><option key={x} value={x}>{pretty(x)}</option>)}</select></label>
           <button type="button" className="secondary" disabled={busy||!row.lender_product_id} onClick={()=>runEligibility(row)}>Run lender eligibility check</button>
+          {isAdmin&&<button type="button" className="secondary" disabled={busy} onClick={()=>loadCommissionReconciliation(row)}>Reconcile commission</button>}
+          {isAdmin&&reconciliations[row.id]&&<div className="lm-facts"><span>Expected <b>{reconciliations[row.id].expected_commission_amount==null?'—':money(reconciliations[row.id].expected_commission_amount)}</b></span><span>Received <b>{money(reconciliations[row.id].actual_received_amount)}</b></span><span>Variance <b>{reconciliations[row.id].variance_amount==null?'—':money(reconciliations[row.id].variance_amount)}</b></span><span>Status <b>{pretty(reconciliations[row.id].reconciliation_status)}</b></span></div>}
           <button type="button" className="secondary" onClick={()=>loadHistory(row.id)}>View stage history</button>
           <div className="lm-checks">{checks.filter(c=>c.submission_id===row.id).map(c=><span key={c.id}>{pretty(c.verification_type)}: {pretty(c.verification_status)}</span>)}</div>
         </article>})}
