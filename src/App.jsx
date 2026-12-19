@@ -376,7 +376,13 @@ export default function App() {
     });
     if (error) setNotice({ type: 'error', text: 'Lead not saved: ' + error.message });
     else {
-      setSavedLeadSummary({ id: leadId, name: [form.first_name, form.middle_name, form.last_name].filter(x => x.trim()).join(' ').toUpperCase(), mobile: form.mobile_number, status: form.lead_status });
+      const { data: createdLead, error: createdLeadError } = await supabase.from('leads').select('customer_id').eq('id', leadId).single();
+      let customerCode = '';
+      if (!createdLeadError && createdLead?.customer_id) {
+        const { data: createdCustomer, error: createdCustomerError } = await supabase.from('customers').select('customer_code').eq('id', createdLead.customer_id).single();
+        if (!createdCustomerError) customerCode = createdCustomer?.customer_code || '';
+      }
+      setSavedLeadSummary({ id: leadId, customerCode, name: [form.first_name, form.middle_name, form.last_name].filter(x => x.trim()).join(' ').toUpperCase(), mobile: form.mobile_number, status: form.lead_status });
       if (serviceDocuments.length) {
         const checklistRows = serviceDocuments.map(doc => ({
           lead_id: leadId,
@@ -526,7 +532,7 @@ export default function App() {
             {!financeData.transactions.length && !financeData.expenses.length && !financeData.commissions.length && !financeData.incentives.length && !financeData.salaries.length && <p className="empty">No financial records are visible for this account yet.</p>}
           </>}
         </> : <><div className="heading"><div><span className="eyebrow">CUSTOMER MANAGEMENT</span><h1>CRM & Leads</h1></div><button className="secondary" onClick={() => setPage('Dashboard')}>← Dashboard</button></div>
-          <div className="crm">{savedLeadSummary && <section className="saved-lead-banner"><div><span className="eyebrow">LEAD SAVED SUCCESSFULLY</span><b>{savedLeadSummary.name}</b><small>{savedLeadSummary.mobile} · Lead ID: {savedLeadSummary.id.slice(0,8).toUpperCase()}</small></div><div className="saved-status"><small>Current lead status</small><strong>{savedLeadSummary.status.replaceAll('_',' ')}</strong></div></section>}<form className="card" onSubmit={saveLead}><h2>Add a lead</h2><div className="customer-name-row">
+          <div className="crm">{savedLeadSummary && <section className="saved-lead-banner"><div><span className="eyebrow">LEAD SAVED SUCCESSFULLY</span><b>{savedLeadSummary.name}</b><small>Customer ID: <b>{savedLeadSummary.customerCode || "Loading…"}</b> · {savedLeadSummary.mobile} · Lead ID: {savedLeadSummary.id.slice(0,8).toUpperCase()}</small></div><div className="saved-status"><small>Current lead status</small><strong>{savedLeadSummary.status.replaceAll('_',' ')}</strong></div></section>}<form className="card" onSubmit={saveLead}><h2>Add a lead</h2><div className="customer-name-row">
             <label>First name *<input value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value })} maxLength="60" autoComplete="given-name" required /></label>
             <label>Middle name<input value={form.middle_name} onChange={e => setForm({ ...form, middle_name: e.target.value })} maxLength="60" /></label>
             <label>Last name *<input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} maxLength="60" autoComplete="family-name" required /></label></div>
