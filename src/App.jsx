@@ -4,6 +4,16 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+const THEME_PRESETS = [
+  { id: 'navy-orange', name: 'Classic Navy & Orange', primary: '#102747', accent: '#f28c28', background: '#f4f6fa', surface: '#ffffff', text: '#172235' },
+  { id: 'royal-gold', name: 'Royal Blue & Gold', primary: '#172554', accent: '#d4a72c', background: '#f5f6fb', surface: '#ffffff', text: '#172235' },
+  { id: 'emerald', name: 'Emerald & Mint', primary: '#064e3b', accent: '#10b981', background: '#f1f7f4', surface: '#ffffff', text: '#15352b' },
+  { id: 'burgundy', name: 'Burgundy & Rose', primary: '#641b35', accent: '#d9778b', background: '#fbf4f6', surface: '#ffffff', text: '#321c25' },
+  { id: 'charcoal', name: 'Charcoal & Cyan', primary: '#202b36', accent: '#06b6d4', background: '#f2f5f7', surface: '#ffffff', text: '#1c2730' },
+  { id: 'purple', name: 'Purple & Lavender', primary: '#4c1d95', accent: '#a78bfa', background: '#f6f3fb', surface: '#ffffff', text: '#25183d' },
+];
+const DEFAULT_THEME = THEME_PRESETS[0];
+
 const ROLE_LABELS = { super_admin: 'Super Admin', business_owner: 'Business Owner', partner: 'Business Partner', staff: 'Staff' };
 const STATUSES = ['new', 'contacted', 'interested', 'not_interested', 'documents_pending', 'qualified', 'submitted', 'on_hold', 'converted', 'rejected', 'lost'];
 
@@ -11,6 +21,8 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [role, setRole] = useState(null);
   const [page, setPage] = useState('Dashboard');
+  const [theme, setTheme] = useState(() => { try { return { ...DEFAULT_THEME, ...JSON.parse(localStorage.getItem('vertex-bizos-theme') || '{}') }; } catch { return DEFAULT_THEME; } });
+  const [showThemeSettings, setShowThemeSettings] = useState(false);
   const [busy, setBusy] = useState(false);
   const [booting, setBooting] = useState(true);
   const [notice, setNotice] = useState({ type: '', text: '' });
@@ -46,6 +58,10 @@ export default function App() {
   const [receiptForm, setReceiptForm] = useState({ lead_id: '', gross_amount: '', received_at: new Date().toISOString().slice(0, 10), generator_user_id: '', converter_user_id: '', receipt_reference: '', notes: '' });
   const [revenueBusy, setRevenueBusy] = useState(false);
   const [form, setForm] = useState({ customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+
+  useEffect(() => { localStorage.setItem('vertex-bizos-theme', JSON.stringify(theme)); }, [theme]);
+  function selectTheme(preset) { setTheme({ ...preset }); }
+  function updateThemeColor(key, value) { setTheme(current => ({ ...current, [key]: value, id: 'custom', name: 'My Custom Theme' })); }
 
   const user = session?.user;
   const isAdmin = role === 'super_admin' || role === 'business_owner';
@@ -416,7 +432,7 @@ export default function App() {
   );
 
   const adminModules = isAdmin ? ['Company Finance', 'Business Reports', 'Team & Access'] : ['My Earnings', 'My Reports'];
-  return <div className="shell">
+  return <div className="shell" style={{ "--navy": theme.primary, "--orange": theme.accent, "--page-bg": theme.background, "--surface": theme.surface, "--text": theme.text }}>
     <aside><Brand /><small className="side-label">WORKSPACE</small>
       <button className={page === 'Dashboard' ? 'active' : ''} onClick={() => setPage('Dashboard')}>▦　Dashboard</button>
       <button className={page === 'CRM & Leads' ? 'active' : ''} onClick={() => setPage('CRM & Leads')}>♙　CRM & Leads</button>
@@ -426,8 +442,9 @@ export default function App() {
       {['Loan Management', 'Insurance', 'Banking BC', 'Government Schemes', 'Tasks & Follow-ups', 'Documents', ...adminModules].map(x => <div className="disabled" key={x}>{x}<em>Planned</em></div>)}
       <footer><b>{ROLE_LABELS[role]}</b><small>{user.email}</small><button className="signout" onClick={logout}>Sign out</button></footer>
     </aside>
-    <main><header><span>VERTEX FINCARE / {page}</span><span className="secure">● Secure session</span></header>
+    <main><header><span>VERTEX FINCARE / {page}</span><span className="header-actions"><button className="theme-toggle" onClick={() => setShowThemeSettings(v => !v)}>◐ Theme</button><span className="secure">● Secure session</span></span></header>
       <section className="content"><Notice notice={notice} />
+        {showThemeSettings && <section className="theme-panel"><div className="heading"><div><span className="eyebrow">PERSONALIZE WORKSPACE</span><h2>Dashboard theme</h2></div><button className="secondary small" onClick={() => setShowThemeSettings(false)}>Close</button></div><p>Choose a preset or create your own colour combination. Your choice is saved automatically on this device.</p><div className="theme-presets">{THEME_PRESETS.map(p => <button type="button" key={p.id} className={"theme-preset " + (theme.id === p.id ? "selected" : "")} onClick={() => selectTheme(p)}><span className="swatches"><i style={{background:p.primary}}/><i style={{background:p.accent}}/><i style={{background:p.background}}/></span><b>{p.name}</b>{theme.id === p.id && <small>Selected</small>}</button>)}</div><div className="custom-colors"><label>Primary colour<input type="color" value={theme.primary} onChange={e=>updateThemeColor("primary",e.target.value)}/></label><label>Accent colour<input type="color" value={theme.accent} onChange={e=>updateThemeColor("accent",e.target.value)}/></label><label>Page background<input type="color" value={theme.background} onChange={e=>updateThemeColor("background",e.target.value)}/></label><label>Card colour<input type="color" value={theme.surface} onChange={e=>updateThemeColor("surface",e.target.value)}/></label><label>Text colour<input type="color" value={theme.text} onChange={e=>updateThemeColor("text",e.target.value)}/></label></div><button type="button" className="secondary" onClick={()=>selectTheme(DEFAULT_THEME)}>Reset default theme</button></section>}
         {page === 'Applications' ? <><div className="heading"><div><span className="eyebrow">SERVICE WORKFLOW</span><h1>Applications</h1></div><button className="secondary" onClick={loadApplications}>Refresh</button></div>{applicationLoading ? <p>Loading applications…</p> : applications.length ? applications.map(app=><article className="lead" key={app.id}><div className="heading"><b>{app.application_code || app.id.slice(0,8)}</b><span className="role">{app.application_status.replaceAll('_',' ')}</span></div><small>Created: {new Date(app.created_at).toLocaleDateString()} · Lead: {app.lead_id.slice(0,8)}</small><label>Application status<select value={app.application_status} onChange={e=>updateApplicationStatus(app,e.target.value)}>{['draft','documents_pending','ready_for_submission','submitted','under_review','approved','rejected','on_hold','closed'].map(s=><option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</select></label><h3>Document checklist</h3>{app.documents.map(doc=><label className="document-check" key={doc.id}><span>{doc.document_name}{doc.is_mandatory?' *':' (Optional)'}</span><select value={doc.document_status} onChange={e=>updateApplicationDocument(doc,e.target.value)}>{['pending','received','verified','rejected','not_applicable'].map(s=><option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</select></label>)}{!app.documents.length&&<p className="muted">No document rules configured for this service.</p>}</article>) : <p className="empty">No applications yet. Converting a lead automatically creates its service application.</p>}</> : page === 'Dashboard' ? <><div className="hero"><span className="eyebrow">CONTROL CENTER</span><h1>Business at a glance.</h1><p>Welcome to your Vertex FinCare workspace.</p><b className="role">{ROLE_LABELS[role]}</b></div>
           <div className="metrics"><Metric title="Visible CRM leads" value={leads.length} /><Metric title="New leads" value={leads.filter(x => x.lead_status === 'new').length} /><Metric title="Follow-ups" value={leads.filter(x => x.next_followup_at && new Date(x.next_followup_at) >= new Date()).length} /><Metric title="Converted" value={leads.filter(x => x.lead_status === 'converted').length} /></div>
           <h2>Business modules</h2><div className="modules"><button onClick={() => setPage('CRM & Leads')}><b>♙　CRM & Leads</b><small>Customer records and follow-ups</small><em>Open module →</em></button>{['Loan Management', 'Insurance', 'Banking BC', 'Government Schemes', 'Tasks & Follow-ups', 'Documents', ...adminModules].map(x => <div key={x}><b>{x}</b><small>Workflow setup pending</small><em>Coming next</em></div>)}</div>
