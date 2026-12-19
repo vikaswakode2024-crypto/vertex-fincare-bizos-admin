@@ -74,10 +74,20 @@ export default function App() {
   const [targetForm, setTargetForm] = useState({ staff_user_id: '', target_received_commission: '', period_start: new Date().toISOString().slice(0, 7) + '-01', period_end: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10) });
   const [receiptForm, setReceiptForm] = useState({ lead_id: '', gross_amount: '', received_at: new Date().toISOString().slice(0, 10), generator_user_id: '', converter_user_id: '', receipt_reference: '', notes: '' });
   const [revenueBusy, setRevenueBusy] = useState(false);
-  const [form, setForm] = useState({ first_name: '', middle_name: '', last_name: '', customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+  const [form, setForm] = useState({ first_name: '', middle_name: '', last_name: '', customer_name: '', mobile_number: '', email: '', state_code: '', state_name: '', district_code: '', district_name: '', taluka_code: '', taluka_name: '', pincode: '', post_office: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+  const [indiaStates, setIndiaStates] = useState([]);
+  const [indiaDistricts, setIndiaDistricts] = useState([]);
+  const [indiaTalukas, setIndiaTalukas] = useState([]);
+  const [postOffices, setPostOffices] = useState([]);
+  const [locationLoading, setLocationLoading] = useState(false);
   const [savedLeadSummary, setSavedLeadSummary] = useState(null);
 
   useEffect(() => { localStorage.setItem('vertex-bizos-theme', JSON.stringify(theme)); }, [theme]);
+  useEffect(() => { fetch('https://india-lgd-index-api.vercel.app/v1/states').then(r => { if(!r.ok) throw new Error('States unavailable'); return r.json(); }).then(j => setIndiaStates(j.data || [])).catch(() => setNotice({type:'error',text:'India location list could not load. Please refresh and retry.'})); }, []);
+  useEffect(() => { if(!form.state_code){setIndiaDistricts([]);setIndiaTalukas([]);return;} fetch('https://india-lgd-index-api.vercel.app/v1/districts?state='+encodeURIComponent(form.state_code)).then(r=>r.json()).then(j=>setIndiaDistricts(j.data||[])).catch(()=>setNotice({type:'error',text:'District list could not load.'})); }, [form.state_code]);
+  useEffect(() => { if(!form.district_code){setIndiaTalukas([]);return;} fetch('https://india-lgd-index-api.vercel.app/v1/subdistricts?district='+encodeURIComponent(form.district_code)).then(r=>r.json()).then(j=>setIndiaTalukas(j.data||[])).catch(()=>setNotice({type:'error',text:'Taluka list could not load.'})); }, [form.district_code]);
+  useEffect(() => { if(!/^\\d{6}$/.test(form.pincode)){setPostOffices([]);return;} let active=true; setLocationLoading(true); fetch('https://api.postalpincode.in/pincode/'+form.pincode).then(r=>r.json()).then(j=>{if(!active)return;const offices=j?.[0]?.Status==='Success'?(j[0].PostOffice||[]):[];setPostOffices(offices);if(!offices.length)setNotice({type:'error',text:'No post office found for this PIN code.'});}).catch(()=>{if(active)setNotice({type:'error',text:'PIN code lookup failed. Check internet and retry.'});}).finally(()=>{if(active)setLocationLoading(false);}); return()=>{active=false;}; }, [form.pincode]);
+
   function selectTheme(preset) { setTheme({ ...preset }); }
   function updateThemeColor(key, value) { setTheme(current => ({ ...current, [key]: value, id: 'custom', name: 'My Custom Theme' })); }
 
@@ -419,6 +429,8 @@ export default function App() {
     if (!/^\d{10}$/.test(form.mobile_number)) {
       setNotice({ type: 'error', text: 'Mobile number must contain exactly 10 digits.' }); return;
     }
+    if (form.email.trim() && !/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+$/i.test(form.email.trim())) { setNotice({ type: 'error', text: 'Enter a valid email address.' }); return; }
+    if (!/^\\d{6}$/.test(form.pincode) || !form.state_name || !form.district_name || !form.taluka_name || !form.post_office) { setNotice({type:'error',text:'Select State, District, Taluka, PIN Code and Town/Village.'}); return; }
     if (!form.service_id) { setNotice({ type: 'error', text: 'Select a service.' }); return; }
     const missing = serviceFields.filter(x => x.is_required && (x.field_type === 'checkbox' ? serviceAnswers[x.field_key] !== 'true' : !String(serviceAnswers[x.field_key] ?? '').trim()));
     if (missing.length) { setNotice({ type: 'error', text: 'Complete required service fields: ' + missing.map(x => x.field_label).join(', ') }); return; }
@@ -431,6 +443,11 @@ export default function App() {
       p_last_name: form.last_name.trim().toUpperCase(),
       p_mobile_number: form.mobile_number,
       p_email: form.email.trim().toLowerCase() || null,
+      p_state: form.state_name,
+      p_district: form.district_name,
+      p_taluka: form.taluka_name,
+      p_city: form.post_office,
+      p_pincode: form.pincode,
       p_service_id: form.service_id,
       p_lead_status: form.lead_status,
       p_next_followup_at: form.next_followup_at ? new Date(form.next_followup_at + 'T12:00:00').toISOString() : null,
@@ -464,7 +481,7 @@ export default function App() {
       } else {
         setNotice({ type: 'success', text: 'Customer and lead saved successfully.' });
       }
-      setForm({ first_name: '', middle_name: '', last_name: '', customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+      setForm({ first_name: '', middle_name: '', last_name: '', customer_name: '', mobile_number: '', email: '', state_code: '', state_name: '', district_code: '', district_name: '', taluka_code: '', taluka_name: '', pincode: '', post_office: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
       setServiceAnswers({}); setCheckedDocuments({});
       await loadLeads();
     }
@@ -639,7 +656,15 @@ export default function App() {
             <label>Middle name<input value={form.middle_name} onChange={e => setForm({ ...form, middle_name: e.target.value })} maxLength="60" /></label>
             <label>Last name *<input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} maxLength="60" autoComplete="family-name" required /></label></div>
             <label>Mobile number *<input value={form.mobile_number} onChange={e => setForm({ ...form, mobile_number: e.target.value.replace(/\D/g, '').slice(0, 10) })} inputMode="numeric" maxLength="10" placeholder="10-digit mobile" required /></label>
-            <label>Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></label>
+            <label>Email ID<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value.trimStart() })} maxLength="254" autoComplete="email" pattern="^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" placeholder="name@example.com" /></label>
+            <section className="service-form"><h3>Customer Location (All India)</h3>
+              <label>State / Union Territory *<select required value={form.state_code} onChange={e=>{const x=indiaStates.find(v=>String(v.code)===e.target.value);setForm(v=>({...v,state_code:e.target.value,state_name:x?.name||'',district_code:'',district_name:'',taluka_code:'',taluka_name:'',post_office:''}));setPostOffices([]);}}><option value="">Select State</option>{indiaStates.map(x=><option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
+              <label>District *<select required disabled={!form.state_code} value={form.district_code} onChange={e=>{const x=indiaDistricts.find(v=>String(v.code)===e.target.value);setForm(v=>({...v,district_code:e.target.value,district_name:x?.name||'',taluka_code:'',taluka_name:'',post_office:''}));setPostOffices([]);}}><option value="">Select District</option>{indiaDistricts.map(x=><option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
+              <label>Taluka / Tehsil / Sub-district *<select required disabled={!form.district_code} value={form.taluka_code} onChange={e=>{const x=indiaTalukas.find(v=>String(v.code)===e.target.value);setForm(v=>({...v,taluka_code:e.target.value,taluka_name:x?.name||''}));}}><option value="">Select Taluka</option>{indiaTalukas.map(x=><option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
+              <label>PIN Code *<input required inputMode="numeric" maxLength="6" value={form.pincode} onChange={e=>setForm(v=>({...v,pincode:e.target.value.replace(/\\D/g,'').slice(0,6),post_office:''}))} placeholder="6-digit PIN code" /></label>
+              <label>Town / Village / Post Office *<select required disabled={postOffices.length===0} value={form.post_office} onChange={e=>setForm(v=>({...v,post_office:e.target.value}))}><option value="">{locationLoading?'Looking up PIN…':'Select Town / Village'}</option>{postOffices.map((x,i)=><option key={x.Name+'-'+i} value={x.Name}>{x.Name} ({x.BranchType})</option>)}</select></label>
+              <small className="muted">Town/Village options are loaded from India Post using the entered PIN code.</small>
+            </section>
             <label>Service category *<select value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value, subcategory_id: '', service_id: '' })} required><option value="">Select category</option>{categories.map(x => <option key={x.id} value={x.id}>{x.category_name}</option>)}</select></label>
             <label>Service subcategory *<select value={form.subcategory_id} onChange={e => setForm({ ...form, subcategory_id: e.target.value, service_id: '' })} required disabled={!form.category_id}><option value="">Select subcategory</option>{subcategories.filter(x => x.category_id === form.category_id).map(x => <option key={x.id} value={x.id}>{x.subcategory_name}</option>)}</select></label>
             <label>Service *<select value={form.service_id} onChange={e => { const id = e.target.value; setForm({ ...form, service_id: id }); loadSelectedServiceDetails(id); }} required disabled={!form.subcategory_id}><option value="">Select service</option>{services.filter(x => x.subcategory_id === form.subcategory_id).map(x => <option key={x.id} value={x.id}>{x.service_name}</option>)}</select></label>
