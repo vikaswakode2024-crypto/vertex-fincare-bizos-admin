@@ -351,6 +351,7 @@ export default function App() {
 
   async function saveLead(event) {
     event.preventDefault();
+    if (!form.first_name.trim() || !form.last_name.trim()) { setNotice({ type: 'error', text: 'First name and last name are required.' }); return; }
     if (!/^\d{10}$/.test(form.mobile_number)) {
       setNotice({ type: 'error', text: 'Mobile number must contain exactly 10 digits.' }); return;
     }
