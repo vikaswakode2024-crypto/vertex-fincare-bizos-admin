@@ -84,3 +84,8 @@ body,.shell{background:var(--page-bg,#f4f6fa);color:var(--text,#172235)}
 .profile-grid small{font-size:10px;color:var(--muted)}
 .profile-grid b{font-size:12px;overflow-wrap:anywhere}
 .profile-wide{grid-column:1/-1}
+
+/* Admin lead assignment controls */
+.lead-assignment{display:grid;grid-template-columns:minmax(130px,1fr) minmax(120px,1fr) auto;gap:7px;align-items:center;margin:10px 0}
+.lead-assignment input,.lead-assignment select{min-width:0}
+@media(max-width:600px){.lead-assignment{grid-template-columns:1fr}.lead-assignment button{width:100%}}
