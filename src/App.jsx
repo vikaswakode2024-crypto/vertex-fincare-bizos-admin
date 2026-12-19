@@ -55,6 +55,14 @@ export default function App() {
   const [assignmentTarget, setAssignmentTarget] = useState({});
   const [assignmentReason, setAssignmentReason] = useState({});
   const [assigningLeadId, setAssigningLeadId] = useState(null);
+  const [teams, setTeams] = useState([]);
+  const [teamMembers, setTeamMembers] = useState([]);
+  const [teamDirectory, setTeamDirectory] = useState([]);
+  const [teamName, setTeamName] = useState('Vertex FinCare');
+  const [teamDescription, setTeamDescription] = useState('Core business team');
+  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [selectedTeamUserId, setSelectedTeamUserId] = useState('');
+  const [teamBusy, setTeamBusy] = useState(false);
   const [financeData, setFinanceData] = useState({ transactions: [], expenses: [], commissions: [], incentives: [], salaries: [] });
   const [financeLoading, setFinanceLoading] = useState(false);
   const [revenueUsers, setRevenueUsers] = useState([]);
@@ -223,6 +231,28 @@ export default function App() {
     else {setNotice({type:'success',text:'Lead assignment updated.'});await loadLeads();}
     setAssigningLeadId(null);
   }
+
+  async function loadTeamManagement() {
+    if (!isAdmin) return;
+    const [tr, pr, rr] = await Promise.all([
+      supabase.from('teams').select('id,team_name,description,is_active,created_at').order('team_name'),
+      supabase.from('profiles').select('id,full_name,phone').order('full_name'),
+      supabase.from('user_roles').select('user_id,roles(role_key,role_name)')
+    ]);
+    const error=tr.error||pr.error||rr.error;
+    if(error){setNotice({type:'error',text:'Team directory could not load: '+error.message});return;}
+    const allowed=new Set(['super_admin','business_owner','partner','staff']);
+    const roleMap=new Map();
+    (rr.data||[]).forEach(row=>{const key=row.roles?.role_key;if(allowed.has(key)){const a=roleMap.get(row.user_id)||[];a.push({key,name:row.roles?.role_name||ROLE_LABELS[key]||key});roleMap.set(row.user_id,a);}});
+    const directory=(pr.data||[]).filter(p=>roleMap.has(p.id)).map(p=>({...p,roles:roleMap.get(p.id)}));
+    setTeams(tr.data||[]);setTeamDirectory(directory);
+    const id=selectedTeamId&&(tr.data||[]).some(t=>t.id===selectedTeamId)?selectedTeamId:(tr.data||[])[0]?.id||'';
+    setSelectedTeamId(id);
+    if(id){const {data,error}=await supabase.from('team_members').select('id,team_id,user_id,added_by,joined_at').eq('team_id',id);if(error){setNotice({type:'error',text:'Team members could not load: '+error.message});return;}setTeamMembers(data||[]);}else setTeamMembers([]);
+  }
+  async function createTeam(event){event.preventDefault();if(!teamName.trim())return;setTeamBusy(true);const {data,error}=await supabase.from('teams').insert({team_name:teamName.trim(),description:teamDescription.trim()||null,created_by:user.id}).select('id').single();if(error)setNotice({type:'error',text:'Team creation failed: '+error.message});else{setNotice({type:'success',text:'Team created. Add existing authorized users.'});setSelectedTeamId(data.id);await loadTeamManagement();}setTeamBusy(false);}
+  async function addTeamMember(){if(!selectedTeamId||!selectedTeamUserId)return;setTeamBusy(true);const {error}=await supabase.from('team_members').insert({team_id:selectedTeamId,user_id:selectedTeamUserId,added_by:user.id});if(error)setNotice({type:'error',text:'Could not add team member: '+error.message});else{setNotice({type:'success',text:'Team membership added.'});setSelectedTeamUserId('');await loadTeamManagement();}setTeamBusy(false);}
+  async function removeTeamMember(member){if(!window.confirm('Remove this user from the selected team? Their BizOS role and lead records will not change.'))return;setTeamBusy(true);const {error}=await supabase.from('team_members').delete().eq('id',member.id);if(error)setNotice({type:'error',text:'Could not remove team member: '+error.message});else{setNotice({type:'success',text:'Team membership removed; BizOS role unchanged.'});await loadTeamManagement();}setTeamBusy(false);}
 
   async function loadLeads() {
     const { data, error } = await supabase.from('leads')
