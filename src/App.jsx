@@ -33,6 +33,9 @@ export default function App() {
   const [revenueUsers, setRevenueUsers] = useState([]);
   const [staffTargets, setStaffTargets] = useState([]);
   const [commissionReceipts, setCommissionReceipts] = useState([]);
+  const [businessExpenses, setBusinessExpenses] = useState([]);
+  const [expenseLinks, setExpenseLinks] = useState([]);
+  const [expenseForm, setExpenseForm] = useState({ receipt_id: '', business_expense_id: '', allocated_amount: '' });
   const [targetForm, setTargetForm] = useState({ staff_user_id: '', target_received_commission: '', period_start: new Date().toISOString().slice(0, 7) + '-01', period_end: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10) });
   const [receiptForm, setReceiptForm] = useState({ lead_id: '', gross_amount: '', received_at: new Date().toISOString().slice(0, 10), generator_user_id: '', converter_user_id: '', receipt_reference: '', notes: '' });
   const [revenueBusy, setRevenueBusy] = useState(false);
@@ -184,14 +187,16 @@ export default function App() {
   }
 
   async function loadRevenueAdmin() {
-    const [members, profiles, targets, receipts, runs] = await Promise.all([
+    const [members, profiles, targets, receipts, runs, expenses, links] = await Promise.all([
       supabase.from('user_roles').select('user_id,roles(role_key)').order('assigned_at', { ascending: true }),
       supabase.from('profiles').select('id,full_name'),
       supabase.from('staff_monthly_targets').select('id,staff_user_id,period_start,period_end,target_received_commission,is_locked').order('period_start', { ascending: false }).limit(100),
       supabase.from('business_commission_receipts').select('id,lead_id,gross_amount,received_at,generator_user_id,converter_user_id,receipt_reference,notes').order('received_at', { ascending: false }).limit(100),
-      supabase.from('revenue_distribution_runs').select('id,receipt_id,net_commission,business_owner_share,team_pool,retained_team_share')
+      supabase.from('revenue_distribution_runs').select('id,receipt_id,net_commission,business_owner_share,team_pool,retained_team_share'),
+      supabase.from('business_expenses').select('id,expense_category,description,amount,expense_date,payment_status').eq('payment_status','paid').order('expense_date', { ascending: false }),
+      supabase.from('commission_direct_expense_links').select('id,receipt_id,business_expense_id,allocated_amount')
     ]);
-    const err = [members, profiles, targets, receipts, runs].find(x => x.error)?.error;
+    const err = [members, profiles, targets, receipts, runs, expenses, links].find(x => x.error)?.error;
     if (err) { setNotice({ type: 'error', text: 'Revenue setup could not load: ' + err.message }); return; }
     const profileMap = new Map((profiles.data || []).map(x => [x.id, x]));
     const users = (members.data || []).filter(x => ['partner', 'staff'].includes(x.roles?.role_key)).map(x => ({
@@ -205,6 +210,8 @@ export default function App() {
       converter_name: profileMap.get(x.converter_user_id)?.full_name || '—',
       distribution: runMap.get(x.id) || null
     })));
+    setBusinessExpenses(expenses.data || []);
+    setExpenseLinks(links.data || []);
   }
 
   async function saveStaffTarget(event) {
@@ -213,10 +220,13 @@ export default function App() {
       setNotice({ type: 'error', text: 'Select Staff and enter a target greater than zero.' }); return;
     }
     setRevenueBusy(true);
+    const monthStart = targetForm.period_start.slice(0, 7) + '-01';
+    const [year, month] = monthStart.split('-').map(Number);
+    const monthEnd = new Date(year, month, 0).toISOString().slice(0, 10);
     const { error } = await supabase.from('staff_monthly_targets').upsert({
       staff_user_id: targetForm.staff_user_id,
-      period_start: targetForm.period_start,
-      period_end: targetForm.period_end,
+      period_start: monthStart,
+      period_end: monthEnd,
       target_received_commission: Number(targetForm.target_received_commission),
       is_locked: true,
       set_by: user.id
@@ -246,6 +256,27 @@ export default function App() {
     else {
       setNotice({ type: 'success', text: 'Received commission recorded. Direct expenses can be linked before distribution.' });
       setReceiptForm({ lead_id: '', gross_amount: '', received_at: new Date().toISOString().slice(0, 10), generator_user_id: '', converter_user_id: '', receipt_reference: '', notes: '' });
+      await loadRevenueAdmin();
+    }
+    setRevenueBusy(false);
+  }
+
+  async function saveDirectExpenseLink(event) {
+    event.preventDefault();
+    if (!expenseForm.receipt_id || !expenseForm.business_expense_id || Number(expenseForm.allocated_amount) <= 0) {
+      setNotice({ type: 'error', text: 'Select a receipt and paid business expense, then enter the allocated amount.' }); return;
+    }
+    setRevenueBusy(true);
+    const { error } = await supabase.from('commission_direct_expense_links').insert({
+      receipt_id: expenseForm.receipt_id,
+      business_expense_id: expenseForm.business_expense_id,
+      allocated_amount: Number(expenseForm.allocated_amount),
+      recorded_by: user.id
+    });
+    if (error) setNotice({ type: 'error', text: 'Direct expense not linked: ' + error.message });
+    else {
+      setNotice({ type: 'success', text: 'Direct expense linked once to the commission receipt.' });
+      setExpenseForm({ receipt_id: '', business_expense_id: '', allocated_amount: '' });
       await loadRevenueAdmin();
     }
     setRevenueBusy(false);
@@ -379,6 +410,13 @@ export default function App() {
                 <label>Receipt reference<input value={receiptForm.receipt_reference} onChange={e => setReceiptForm({ ...receiptForm, receipt_reference: e.target.value })} /></label>
                 <label>Notes<textarea rows="2" value={receiptForm.notes} onChange={e => setReceiptForm({ ...receiptForm, notes: e.target.value })} /></label>
                 <button disabled={revenueBusy}>Save received commission</button>
+              </form>
+              <form className="target-form" onSubmit={saveDirectExpenseLink}>
+                <h3>Allocate a paid direct expense</h3>
+                <label>Commission receipt<select value={expenseForm.receipt_id} onChange={e => setExpenseForm({ ...expenseForm, receipt_id: e.target.value })} required><option value="">Select receipt</option>{commissionReceipts.filter(x => !x.distribution).map(x => <option key={x.id} value={x.id}>₹{Number(x.gross_amount).toLocaleString('en-IN')} · {new Date(x.received_at).toLocaleDateString()}</option>)}</select></label>
+                <label>Paid business expense<select value={expenseForm.business_expense_id} onChange={e => setExpenseForm({ ...expenseForm, business_expense_id: e.target.value })} required><option value="">Select expense</option>{businessExpenses.filter(x => !expenseLinks.some(link => link.business_expense_id === x.id)).map(x => <option key={x.id} value={x.id}>{x.expense_category} · ₹{Number(x.amount).toLocaleString('en-IN')} · {x.expense_date}</option>)}</select></label>
+                <label>Allocated amount (₹)<input type="number" min="0.01" step="0.01" value={expenseForm.allocated_amount} onChange={e => setExpenseForm({ ...expenseForm, allocated_amount: e.target.value })} required /></label>
+                <button disabled={revenueBusy}>Link direct expense</button>
               </form>
               <h3>Received commissions & distributions</h3>
               {commissionReceipts.map(x => <article className="lead" key={x.id}>
