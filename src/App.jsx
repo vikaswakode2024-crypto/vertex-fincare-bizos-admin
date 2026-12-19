@@ -411,6 +411,7 @@ export default function App() {
     if (error) setNotice({ type: 'error', text: 'Status update blocked: ' + error.message });
     else {
       setNotice({ type: 'success', text: 'Lead status updated.' });
+      setSavedLeadSummary(current => current?.id === lead.id ? { ...current, status: next } : current);
       setStatusEdits(current => { const copy = { ...current }; delete copy[lead.id]; return copy; });
       await loadLeads();
     }
