@@ -257,6 +257,6 @@ export default function App() {
   </div>;
 }
 
-function Brand() { return <div className="brand"><strong>V</strong><div><b>VERTEX FINCARE</b><small>Business Operating System</small></div></div>; }
+function Brand() { return <div className="brand"><img src="/vertex-fincare-logo.svg" alt="Vertex FinCare" /><span className="brand-caption">Business Operating System</span></div>; }
 function Notice({ notice }) { return notice.text ? <div className={'notice ' + notice.type}>{notice.text}</div> : null; }
 function Metric({ title, value }) { return <div className="metric"><small>{title}</small><b>{value}</b></div>; }
