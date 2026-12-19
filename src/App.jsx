@@ -51,6 +51,10 @@ export default function App() {
   const [leadHistory, setLeadHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [customerProfile, setCustomerProfile] = useState(null);
+  const [assignmentOptions, setAssignmentOptions] = useState([]);
+  const [assignmentTarget, setAssignmentTarget] = useState({});
+  const [assignmentReason, setAssignmentReason] = useState({});
+  const [assigningLeadId, setAssigningLeadId] = useState(null);
   const [financeData, setFinanceData] = useState({ transactions: [], expenses: [], commissions: [], incentives: [], salaries: [] });
   const [financeLoading, setFinanceLoading] = useState(false);
   const [revenueUsers, setRevenueUsers] = useState([]);
@@ -91,7 +95,7 @@ export default function App() {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  useEffect(() => { if (user && role) { loadLeads(); loadServiceMaster(); } }, [user?.id, role]);
+  useEffect(() => { if (user && role) { loadLeads(); loadServiceMaster(); if (isAdmin) loadAssignmentOptions(); } }, [user?.id, role]);
 
   async function authorize(nextSession) {
     const checks = ['super_admin', 'business_owner', 'partner', 'staff'];
@@ -196,6 +200,28 @@ export default function App() {
     const {error}=await supabase.from('application_documents').update({document_status:next,checked_by:user.id,checked_at:new Date().toISOString()}).eq('id',doc.id);
     if(error) setNotice({type:'error',text:'Document update failed: '+error.message});
     else await loadApplications();
+  }
+
+  async function loadAssignmentOptions() {
+    const { data, error } = await supabase.from('profiles').select('id,full_name,phone').order('full_name');
+    if (error) { setNotice({type:'error',text:'Team directory could not load: '+error.message}); return; }
+    const ids=(data||[]).map(x=>x.id);
+    const {data: rolesData,error:rolesError}=ids.length ? await supabase.from('user_roles').select('user_id,roles(role_key,role_name)').in('user_id',ids) : {data:[],error:null};
+    if(rolesError){setNotice({type:'error',text:'Team roles could not load: '+rolesError.message});return;}
+    const allowed=new Set(['super_admin','business_owner','partner','staff']);
+    const roleMap=new Map();
+    (rolesData||[]).forEach(x=>{const r=x.roles?.role_key;if(allowed.has(r)){const a=roleMap.get(x.user_id)||[];a.push(r);roleMap.set(x.user_id,a);}});
+    setAssignmentOptions((data||[]).filter(x=>roleMap.has(x.id)).map(x=>({...x,roles:roleMap.get(x.id)})));
+  }
+
+  async function assignLead(lead) {
+    const target=assignmentTarget[lead.id] || lead.assigned_to || '';
+    if(!target){setNotice({type:'error',text:'Select a team member first.'});return;}
+    setAssigningLeadId(lead.id);
+    const {error}=await supabase.from('leads').update({assigned_to:target,assignment_reason:assignmentReason[lead.id]?.trim() || null}).eq('id',lead.id);
+    if(error)setNotice({type:'error',text:'Lead assignment failed: '+error.message});
+    else {setNotice({type:'success',text:'Lead assignment updated.'});await loadLeads();}
+    setAssigningLeadId(null);
   }
 
   async function loadLeads() {
@@ -577,7 +603,7 @@ export default function App() {
           </form>
           <section className="card"><div className="heading"><h2>Lead register</h2><button className="secondary" onClick={loadLeads}>Refresh</button></div>
             <div className="filters"><input placeholder="Search name, mobile or lead code" value={search} onChange={e => setSearch(e.target.value)} /><div className="status-filter-wrap"><button type="button" className="status-filter-trigger" aria-expanded={statusFilterOpen} onClick={() => setStatusFilterOpen(v => !v)}>{statusFilter === 'all' ? 'All Status' : statusFilter.replaceAll('_',' ')} <span>▾</span></button>{statusFilterOpen && <div className="status-filter-menu"><button type="button" className={statusFilter === 'all' ? 'selected' : ''} onClick={() => {setStatusFilter('all');setStatusFilterOpen(false);}}>All Status</button>{STATUSES.map(x => <button type="button" key={x} className={statusFilter === x ? 'selected' : ''} onClick={() => {setStatusFilter(x);setStatusFilterOpen(false);}}>{x.replaceAll('_',' ')}</button>)}</div>}</div></div>
-            {visibleLeads.map(lead => <article className="lead" key={lead.id}><div className="heading"><b>{lead.customer?.full_name || 'Customer details restricted'}</b><span className="role">{lead.lead_status}</span></div><p>{lead.customer?.mobile_number || '—'} · {lead.service?.service_name || lead.lead_title || 'Service not set'}</p><small>Follow-up: {lead.next_followup_at ? new Date(lead.next_followup_at).toLocaleDateString() : 'Not scheduled'}</small><button type="button" className="secondary small" onClick={() => setCustomerProfile(lead.customer)}>Customer Profile</button><button type="button" className="secondary small" onClick={() => openLeadHistory(lead)}>View history</button><div className="status-actions"><select aria-label="Change lead status" value={statusEdits[lead.id] || lead.lead_status} onChange={e => setStatusEdits(current => ({ ...current, [lead.id]: e.target.value }))}>{STATUSES.map(x => <option key={x} value={x}>{x.replaceAll('_', ' ')}</option>)}</select><button className="small" disabled={updatingLeadId === lead.id || (statusEdits[lead.id] || lead.lead_status) === lead.lead_status} onClick={() => updateStatus(lead)}>{updatingLeadId === lead.id ? 'Saving…' : 'Save status'}</button></div></article>)}
+            {visibleLeads.map(lead => <article className="lead" key={lead.id}><div className="heading"><b>{lead.customer?.full_name || 'Customer details restricted'}</b><span className="role">{lead.lead_status}</span></div><p>{lead.customer?.mobile_number || '—'} · {lead.service?.service_name || lead.lead_title || 'Service not set'}</p><small>Follow-up: {lead.next_followup_at ? new Date(lead.next_followup_at).toLocaleDateString() : 'Not scheduled'}</small><button type="button" className="secondary small" onClick={() => setCustomerProfile(lead.customer)}>Customer Profile</button>{isAdmin && <div className="lead-assignment"><select aria-label="Assign lead to team member" value={assignmentTarget[lead.id] ?? lead.assigned_to ?? ''} onChange={e=>setAssignmentTarget(v=>({...v,[lead.id]:e.target.value}))}><option value="">Select assignee</option>{assignmentOptions.map(member=><option key={member.id} value={member.id}>{member.full_name || member.phone || 'Team member'} — {member.roles.join(', ')}</option>)}</select><input placeholder="Assignment reason (optional)" value={assignmentReason[lead.id] || ''} onChange={e=>setAssignmentReason(v=>({...v,[lead.id]:e.target.value}))}/><button className="secondary small" disabled={assigningLeadId===lead.id || !assignmentOptions.length} onClick={()=>assignLead(lead)}>{assigningLeadId===lead.id?'Saving…':'Assign / Reassign'}</button></div>}<button type="button" className="secondary small" onClick={() => openLeadHistory(lead)}>View history</button><div className="status-actions"><select aria-label="Change lead status" value={statusEdits[lead.id] || lead.lead_status} onChange={e => setStatusEdits(current => ({ ...current, [lead.id]: e.target.value }))}>{STATUSES.map(x => <option key={x} value={x}>{x.replaceAll('_', ' ')}</option>)}</select><button className="small" disabled={updatingLeadId === lead.id || (statusEdits[lead.id] || lead.lead_status) === lead.lead_status} onClick={() => updateStatus(lead)}>{updatingLeadId === lead.id ? 'Saving…' : 'Save status'}</button></div></article>)}
             {!visibleLeads.length && <p className="empty">No leads found for this view.</p>}
           </section></div>
         </>}
