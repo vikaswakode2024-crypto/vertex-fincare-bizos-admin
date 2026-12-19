@@ -26,6 +26,8 @@ export default function App() {
   const [leads, setLeads] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [statusEdits, setStatusEdits] = useState({});
+  const [updatingLeadId, setUpdatingLeadId] = useState(null);
   const [form, setForm] = useState({ customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
 
   const user = session?.user;
@@ -165,12 +167,17 @@ export default function App() {
   }
 
   async function updateStatus(lead) {
-    const next = window.prompt('Enter status: new, contacted, interested, not_interested, documents_pending, qualified, submitted, on_hold, converted, rejected, lost', lead.lead_status);
-    if (next === null) return;
-    if (!STATUSES.includes(next.trim())) { setNotice({ type: 'error', text: 'Invalid status.' }); return; }
-    const { error } = await supabase.from('leads').update({ lead_status: next.trim(), updated_at: new Date().toISOString() }).eq('id', lead.id);
+    const next = statusEdits[lead.id] || lead.lead_status;
+    if (!STATUSES.includes(next)) { setNotice({ type: 'error', text: 'Invalid status.' }); return; }
+    setUpdatingLeadId(lead.id);
+    const { error } = await supabase.from('leads').update({ lead_status: next, updated_at: new Date().toISOString() }).eq('id', lead.id);
     if (error) setNotice({ type: 'error', text: 'Status update blocked: ' + error.message });
-    else { setNotice({ type: 'success', text: 'Lead status updated.' }); await loadLeads(); }
+    else {
+      setNotice({ type: 'success', text: 'Lead status updated.' });
+      setStatusEdits(current => { const copy = { ...current }; delete copy[lead.id]; return copy; });
+      await loadLeads();
+    }
+    setUpdatingLeadId(null);
   }
 
   async function logout() {
@@ -241,7 +248,7 @@ export default function App() {
           </form>
           <section className="card"><div className="heading"><h2>Lead register</h2><button className="secondary" onClick={loadLeads}>Refresh</button></div>
             <div className="filters"><input placeholder="Search name, mobile or lead code" value={search} onChange={e => setSearch(e.target.value)} /><select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">All statuses</option>{STATUSES.map(x => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
-            {visibleLeads.map(lead => <article className="lead" key={lead.id}><div className="heading"><b>{lead.customer?.full_name || 'Customer details restricted'}</b><span className="role">{lead.lead_status}</span></div><p>{lead.customer?.mobile_number || '—'} · {lead.service?.service_name || lead.lead_title || 'Service not set'}</p><small>Follow-up: {lead.next_followup_at ? new Date(lead.next_followup_at).toLocaleDateString() : 'Not scheduled'}</small><button className="small" onClick={() => updateStatus(lead)}>Update status</button></article>)}
+            {visibleLeads.map(lead => <article className="lead" key={lead.id}><div className="heading"><b>{lead.customer?.full_name || 'Customer details restricted'}</b><span className="role">{lead.lead_status}</span></div><p>{lead.customer?.mobile_number || '—'} · {lead.service?.service_name || lead.lead_title || 'Service not set'}</p><small>Follow-up: {lead.next_followup_at ? new Date(lead.next_followup_at).toLocaleDateString() : 'Not scheduled'}</small><div className="status-actions"><select aria-label="Change lead status" value={statusEdits[lead.id] || lead.lead_status} onChange={e => setStatusEdits(current => ({ ...current, [lead.id]: e.target.value }))}>{STATUSES.map(x => <option key={x} value={x}>{x.replaceAll('_', ' ')}</option>)}</select><button className="small" disabled={updatingLeadId === lead.id || (statusEdits[lead.id] || lead.lead_status) === lead.lead_status} onClick={() => updateStatus(lead)}>{updatingLeadId === lead.id ? 'Saving…' : 'Save status'}</button></div></article>)}
             {!visibleLeads.length && <p className="empty">No leads found for this view.</p>}
           </section></div>
         </>}
