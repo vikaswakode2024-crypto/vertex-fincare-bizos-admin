@@ -48,3 +48,14 @@ body,.shell{background:var(--page-bg,#f4f6fa);color:var(--text,#172235)}
   .shell aside > button { font-size: 10px; padding: 8px; }
   .content { padding: 13px 10px; }
 }
+
+/* Horizontal customer identity row and post-save lead status */
+.customer-name-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+.customer-name-row label{min-width:0}
+.saved-lead-banner{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;margin-bottom:14px;border:1px solid #b8dfc6;border-radius:12px;background:#effaf3;color:#173b25}
+.saved-lead-banner>div:first-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.saved-lead-banner b{font-size:14px}
+.saved-lead-banner small{font-size:11px;color:#456653}
+.saved-status{display:flex;flex-direction:column;align-items:flex-end;gap:5px;white-space:nowrap}
+.saved-status strong{padding:6px 11px;border-radius:20px;background:#d7f2df;color:#176534;text-transform:capitalize;font-size:12px}
+@media(max-width:600px){.customer-name-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.customer-name-row input{min-width:0;padding:9px 7px;font-size:11px}.customer-name-row label{font-size:10px}.saved-lead-banner{align-items:flex-start;flex-direction:column}.saved-status{align-items:flex-start}}
