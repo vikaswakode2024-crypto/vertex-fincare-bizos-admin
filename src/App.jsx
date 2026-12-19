@@ -1,27 +1,225 @@
-import {useEffect,useMemo,useState} from 'react';
-import {createClient} from '@supabase/supabase-js';
-const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_ANON_KEY;
-const db=url&&key?createClient(url,key):null;
-const roles={super_admin:'Super Admin',business_owner:'Business Owner',partner:'Business Partner',staff:'Staff'};
-const statuses=['new','follow_up','interested','converted','lost'];
-export default function App(){
- const [session,setSession]=useState(null),[role,setRole]=useState(null),[page,setPage]=useState('Dashboard'),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[leads,setLeads]=useState([]),[cats,setCats]=useState([]),[subs,setSubs]=useState([]),[search,setSearch]=useState(''),[filter,setFilter]=useState('all');
- const [form,setForm]=useState({customer_name:'',mobile:'',email:'',service_category_id:'',service_subcategory_id:'',lead_status:'new',next_follow_up:'',notes:''});
- const user=session?.user;
- useEffect(()=>{if(!db)return;let active=true;db.auth.getSession().then(async({data,error})=>{if(!active)return;if(error)setMsg(error.message);if(data.session)await authorize(data.session);});const {data:{subscription}}=db.auth.onAuthStateChange((_e,s)=>{if(!s){setSession(null);setRole(null);setLeads([]);}else setSession(s);});return()=>{active=false;subscription.unsubscribe();};},[]);
- useEffect(()=>{if(user&&role)loadLeads();},[user?.id,role]);
- async function authorize(s){setSession(s);let found=null;for(const r of ['super_admin','business_owner','partner','staff']){const {data,error}=await db.rpc('crm_user_has_role',{check_role:r});if(error)throw new Error('Role verification failed: '+error.message);if(data===true){found=r;break;}}if(!found){await db.auth.signOut();throw new Error('No authorized BizOS role is assigned.');}setRole(found);setPage('Dashboard');}
- async function login(e){e.preventDefault();setBusy(true);setMsg('');try{const {data,error}=await db.auth.signInWithPassword({email:email.trim().toLowerCase(),password});if(error)throw error;await authorize(data.session);}catch(x){setMsg(x.message);}finally{setBusy(false);}}
- async function reset(){if(!email.trim()){setMsg('Enter your registered email first.');return;}const {error}=await db.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:location.origin+location.pathname});setMsg(error?error.message:'If the account exists, a reset link has been sent.');}
- async function loadLeads(){const {data,error}=await db.from('crm_leads').select('*').order('created_at',{ascending:false});if(error)setMsg('Lead loading failed: '+error.message);else setLeads(data||[]);}
- async function openCRM(){setPage('CRM & Leads');const [a,b]=await Promise.all([db.from('service_categories').select('id,category_name,sort_order').order('sort_order'),db.from('service_subcategories').select('id,category_id,subcategory_name,sort_order').order('sort_order')]);if(a.error||b.error)setMsg((a.error||b.error).message);else{setCats(a.data||[]);setSubs(b.data||[]);}}
- async function saveLead(e){e.preventDefault();const mobile=form.mobile.replace(/\D/g,'');if(!/^\d{10}$/.test(mobile)){setMsg('Mobile number must be exactly 10 digits.');return;}if(!form.service_category_id||!form.service_subcategory_id){setMsg('Select service category and subcategory.');return;}setBusy(true);const cat=cats.find(x=>x.id===form.service_category_id),sub=subs.find(x=>x.id===form.service_subcategory_id);const payload={customer_name:form.customer_name.trim().toUpperCase(),mobile,email:form.email.trim().toLowerCase()||null,service_required:cat.category_name+' - '+sub.subcategory_name,service_category_id:cat.id,service_subcategory_id:sub.id,lead_status:form.lead_status,next_follow_up:form.next_follow_up||null,notes:form.notes.trim()||null,created_by:user.id,assigned_to:user.id};const {error}=await db.from('crm_leads').insert(payload);setMsg(error?'Save failed: '+error.message:'Lead saved successfully.');if(!error){setForm({customer_name:'',mobile:'',email:'',service_category_id:'',service_subcategory_id:'',lead_status:'new',next_follow_up:'',notes:''});await loadLeads();}setBusy(false);}
- async function updateStatus(l){const v=prompt('Status: new, follow_up, interested, converted, lost',l.lead_status);if(v===null)return;if(!statuses.includes(v.trim())){setMsg('Invalid status.');return;}const {error}=await db.from('crm_leads').update({lead_status:v.trim(),updated_at:new Date().toISOString()}).eq('id',l.id);setMsg(error?error.message:'Status updated.');if(!error)loadLeads();}
- async function logout(){await db.auth.signOut();setSession(null);setRole(null);setPassword('');}
- const shown=useMemo(()=>leads.filter(l=>(l.customer_name||'').toLowerCase().includes(search.toLowerCase())||(l.mobile||'').includes(search)).filter(l=>filter==='all'||l.lead_status===filter),[leads,search,filter]);
- if(!db)return <div className="login-wrap"><div className="login"><Brand/><h1>Configuration required</h1><p>Set GitHub Actions variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to build the app.</p></div></div>;
- if(!user)return <div className="login-wrap"><form className="login" onSubmit={login}><Brand/><span className="eyebrow">SECURE ADMIN PORTAL</span><h1>Welcome back.</h1><p>Sign in to your Vertex FinCare workspace.</p><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button><button type="button" className="link" onClick={reset}>Forgot password?</button>{msg&&<div className="notice">{msg}</div>}</form></div>;
- return <div className="shell"><aside><Brand/><small>WORKSPACE</small><button className={page==='Dashboard'?'active':''} onClick={()=>setPage('Dashboard')}>▦　Dashboard</button><button className={page==='CRM & Leads'?'active':''} onClick={openCRM}>♙　CRM & Leads</button><small>OPERATIONS</small>{['Loan Management','Insurance','Banking BC','Government Schemes','Tasks & Follow-ups','Documents',role==='super_admin'||role==='business_owner'?'Company Finance':'My Earnings','Reports'].map(x=><div className="disabled" key={x}>{x}<em>Planned</em></div>)}<footer><b>{roles[role]}</b><small>{user.email}</small><button className="signout" onClick={logout}>Sign out</button></footer></aside><main><header><span>VERTEX FINCARE / {page}</span><span className="secure">● Secure session</span></header><section className="content">{msg&&<div className="notice">{msg}<button className="dismiss" onClick={()=>setMsg('')}>×</button></div>}{page==='Dashboard'?<><div className="hero"><span className="eyebrow">CONTROL CENTER</span><h1>Business at a glance.</h1><p>Welcome to your Vertex FinCare workspace.</p><b className="role">{roles[role]}</b></div><div className="metrics"><Metric title="Visible CRM leads" value={leads.length}/><Metric title="New leads" value={leads.filter(x=>x.lead_status==='new').length}/><Metric title="Follow-ups" value={leads.filter(x=>x.lead_status==='follow_up').length}/><Metric title="Converted" value={leads.filter(x=>x.lead_status==='converted').length}/></div><h2>Business modules</h2><div className="modules"><button onClick={openCRM}><b>♙　CRM & Leads</b><small>Customer records and follow-ups</small><em>Open module →</em></button>{['Loan Management','Insurance','Banking BC','Government Schemes','Tasks & Follow-ups','Documents',role==='super_admin'||role==='business_owner'?'Company Finance':'My Earnings','Reports'].map(x=><div key={x}><b>{x}</b><small>Workflow setup pending</small><em>Coming next</em></div>)}</div></>:<><div className="heading"><div><span className="eyebrow">CUSTOMER MANAGEMENT</span><h1>CRM & Leads</h1></div><button className="secondary" onClick={()=>setPage('Dashboard')}>← Dashboard</button></div><div className="crm"><form className="card" onSubmit={saveLead}><h2>Add a lead</h2><label>Customer name<input value={form.customer_name} onChange={e=>setForm({...form,customer_name:e.target.value})} required/></label><label>Mobile number<input inputMode="numeric" maxLength="10" value={form.mobile} onChange={e=>setForm({...form,mobile:e.target.value.replace(/\D/g,'').slice(0,10)})} required/></label><label>Email<input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>Service category<select value={form.service_category_id} onChange={e=>setForm({...form,service_category_id:e.target.value,service_subcategory_id:''})} required><option value="">Select</option>{cats.map(x=><option key={x.id} value={x.id}>{x.category_name}</option>)}</select></label><label>Subcategory<select value={form.service_subcategory_id} onChange={e=>setForm({...form,service_subcategory_id:e.target.value})} required disabled={!form.service_category_id}><option value="">Select</option>{subs.filter(x=>x.category_id===form.service_category_id).map(x=><option key={x.id} value={x.id}>{x.subcategory_name}</option>)}</select></label><label>Status<select value={form.lead_status} onChange={e=>setForm({...form,lead_status:e.target.value})}>{statuses.map(x=><option key={x} value={x}>{x}</option>)}</select></label><label>Next follow-up<input type="date" value={form.next_follow_up} onChange={e=>setForm({...form,next_follow_up:e.target.value})}/></label><label>Notes<textarea value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label><button disabled={busy}>{busy?'Saving…':'Save customer lead'}</button></form><div className="card"><div className="heading"><h2>Lead register</h2><button className="secondary" onClick={loadLeads}>Refresh</button></div><input placeholder="Search name or mobile" value={search} onChange={e=>setSearch(e.target.value)}/><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All statuses</option>{statuses.map(x=><option key={x} value={x}>{x}</option>)}</select>{shown.map(l=><article className="lead" key={l.id}><div className="heading"><b>{l.customer_name}</b><span className="role">{l.lead_status}</span></div><p>{l.mobile} · {l.service_required||'Service not set'}</p><small>Follow-up: {l.next_follow_up||'Not scheduled'}</small><button className="small" onClick={()=>updateStatus(l)}>Update status</button></article>)}{!shown.length&&<p>No leads found.</p>}</div></div></>}</section></main></div>;
+import { useEffect, useMemo, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+const ROLE_LABELS = { super_admin: 'Super Admin', business_owner: 'Business Owner', partner: 'Business Partner', staff: 'Staff' };
+const STATUSES = ['new', 'follow_up', 'interested', 'converted', 'lost'];
+
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [role, setRole] = useState(null);
+  const [page, setPage] = useState('Dashboard');
+  const [busy, setBusy] = useState(false);
+  const [booting, setBooting] = useState(true);
+  const [notice, setNotice] = useState({ type: '', text: '' });
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [resetEmailSent, setResetEmailSent] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [subcategories, setSubcategories] = useState([]);
+  const [services, setServices] = useState([]);
+  const [leads, setLeads] = useState([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [form, setForm] = useState({ customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+
+  const user = session?.user;
+  const isAdmin = role === 'super_admin' || role === 'business_owner';
+
+  useEffect(() => {
+    if (!supabase) { setBooting(false); return; }
+    let active = true;
+    supabase.auth.getSession().then(async ({ data, error }) => {
+      if (!active) return;
+      if (error) setNotice({ type: 'error', text: error.message });
+      try { if (data.session) await authorize(data.session); }
+      catch (e) { setNotice({ type: 'error', text: e.message }); }
+      finally { if (active) setBooting(false); }
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return;
+      if (!nextSession) { setSession(null); setRole(null); setLeads([]); setPage('Dashboard'); }
+      else setSession(nextSession);
+    });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => { if (user && role) { loadLeads(); loadServiceMaster(); } }, [user?.id, role]);
+
+  async function authorize(nextSession) {
+    const checks = ['super_admin', 'business_owner', 'partner', 'staff'];
+    let found = null;
+    for (const candidate of checks) {
+      const { data, error } = await supabase.rpc('crm_user_has_role', { check_role: candidate });
+      if (error) throw new Error('Role verification failed: ' + error.message);
+      if (data === true) { found = candidate; break; }
+    }
+    if (!found) {
+      await supabase.auth.signOut();
+      throw new Error('Access denied: no authorized BizOS role is assigned.');
+    }
+    setSession(nextSession);
+    setRole(found);
+    setPage('Dashboard');
+  }
+
+  async function login(event) {
+    event.preventDefault();
+    setBusy(true); setNotice({ type: '', text: '' });
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+      if (error) throw error;
+      await authorize(data.session);
+    } catch (error) { setNotice({ type: 'error', text: error.message }); }
+    finally { setBusy(false); }
+  }
+
+  async function sendPasswordReset() {
+    if (!email.trim()) { setNotice({ type: 'error', text: 'Enter your registered email first.' }); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: window.location.origin + window.location.pathname });
+      if (error) throw error;
+      setResetEmailSent(true);
+      setNotice({ type: 'success', text: 'If the account exists, a password reset link has been sent.' });
+    } catch (error) { setNotice({ type: 'error', text: error.message }); }
+    finally { setBusy(false); }
+  }
+
+  async function loadServiceMaster() {
+    const [cats, subs, svcs] = await Promise.all([
+      supabase.from('service_categories').select('id,category_name,display_order,is_active').eq('is_active', true).order('display_order'),
+      supabase.from('service_subcategories').select('id,category_id,subcategory_name,display_order,is_active').eq('is_active', true).order('display_order'),
+      supabase.from('service_catalog').select('id,subcategory_id,service_name,service_code,service_charge,is_active').eq('is_active', true).order('service_name')
+    ]);
+    const error = cats.error || subs.error || svcs.error;
+    if (error) { setNotice({ type: 'error', text: 'Service master could not load: ' + error.message }); return; }
+    setCategories(cats.data || []); setSubcategories(subs.data || []); setServices(svcs.data || []);
+  }
+
+  async function loadLeads() {
+    const { data, error } = await supabase.from('leads')
+      .select('id,lead_code,customer_id,service_id,lead_title,lead_status,priority,created_by,assigned_to,next_followup_at,created_at')
+      .order('created_at', { ascending: false });
+    if (error) { setNotice({ type: 'error', text: 'Lead loading failed: ' + error.message }); return; }
+    const customerIds = [...new Set((data || []).map(x => x.customer_id).filter(Boolean))];
+    const serviceIds = [...new Set((data || []).map(x => x.service_id).filter(Boolean))];
+    const [customersResult, servicesResult] = await Promise.all([
+      customerIds.length ? supabase.from('customers').select('id,full_name,mobile_number,email').in('id', customerIds) : Promise.resolve({ data: [], error: null }),
+      serviceIds.length ? supabase.from('service_catalog').select('id,service_name').in('id', serviceIds) : Promise.resolve({ data: [], error: null })
+    ]);
+    if (customersResult.error || servicesResult.error) {
+      setNotice({ type: 'error', text: 'Lead details could not load: ' + (customersResult.error || servicesResult.error).message });
+      return;
+    }
+    const customerMap = new Map((customersResult.data || []).map(x => [x.id, x]));
+    const serviceMap = new Map((servicesResult.data || []).map(x => [x.id, x]));
+    setLeads((data || []).map(x => ({ ...x, customer: customerMap.get(x.customer_id), service: serviceMap.get(x.service_id) })));
+  }
+
+  async function saveLead(event) {
+    event.preventDefault();
+    if (!/^\d{10}$/.test(form.mobile_number)) {
+      setNotice({ type: 'error', text: 'Mobile number must contain exactly 10 digits.' }); return;
+    }
+    if (!form.service_id) { setNotice({ type: 'error', text: 'Select a service.' }); return; }
+    setBusy(true); setNotice({ type: '', text: '' });
+    const { error } = await supabase.rpc('create_crm_lead', {
+      p_customer_name: form.customer_name.trim().toUpperCase(),
+      p_mobile_number: form.mobile_number,
+      p_email: form.email.trim().toLowerCase() || null,
+      p_service_id: form.service_id,
+      p_lead_status: form.lead_status,
+      p_next_followup_at: form.next_followup_at ? new Date(form.next_followup_at + 'T12:00:00').toISOString() : null,
+      p_lead_description: form.lead_description.trim() || null
+    });
+    if (error) setNotice({ type: 'error', text: 'Lead not saved: ' + error.message });
+    else {
+      setNotice({ type: 'success', text: 'Customer and lead saved successfully.' });
+      setForm({ customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+      await loadLeads();
+    }
+    setBusy(false);
+  }
+
+  async function updateStatus(lead) {
+    const next = window.prompt('Enter status: new, follow_up, interested, converted, lost', lead.lead_status);
+    if (next === null) return;
+    if (!STATUSES.includes(next.trim())) { setNotice({ type: 'error', text: 'Invalid status.' }); return; }
+    const { error } = await supabase.from('leads').update({ lead_status: next.trim(), updated_at: new Date().toISOString() }).eq('id', lead.id);
+    if (error) setNotice({ type: 'error', text: 'Status update blocked: ' + error.message });
+    else { setNotice({ type: 'success', text: 'Lead status updated.' }); await loadLeads(); }
+  }
+
+  async function logout() {
+    const { error } = await supabase.auth.signOut();
+    if (error) setNotice({ type: 'error', text: error.message });
+    setSession(null); setRole(null); setPassword('');
+  }
+
+  const visibleLeads = useMemo(() => leads.filter(lead => {
+    const term = search.toLowerCase();
+    const matches = (lead.customer?.full_name || '').toLowerCase().includes(term) || (lead.customer?.mobile_number || '').includes(term) || (lead.lead_code || '').toLowerCase().includes(term);
+    return matches && (statusFilter === 'all' || lead.lead_status === statusFilter);
+  }), [leads, search, statusFilter]);
+
+  if (!supabase) return <main className="login-wrap"><section className="login"><Brand /><h1>Configuration required</h1><p>Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in GitHub Actions repository variables.</p></section></main>;
+  if (booting) return <main className="login-wrap"><div className="loading">Loading secure workspace…</div></main>;
+
+  if (!user) return (
+    <main className="login-wrap"><form className="login" onSubmit={login}>
+      <Brand /><span className="eyebrow">SECURE ADMIN PORTAL</span><h1>Welcome back.</h1>
+      <p>Sign in to your Vertex FinCare workspace.</p>
+      <label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" required /></label>
+      <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>
+      <button disabled={busy}>{busy ? 'Signing in…' : 'Sign in securely'}</button>
+      <button type="button" className="link" disabled={busy} onClick={sendPasswordReset}>Forgot password?</button>
+      {resetEmailSent && <small className="hint">Check your registered email for the reset link.</small>}
+      <Notice notice={notice} />
+      <p className="fineprint">Database Row Level Security is the final authority for data access.</p>
+    </form></main>
+  );
+
+  const adminModules = isAdmin ? ['Company Finance', 'Business Reports', 'Team & Access'] : ['My Earnings', 'My Reports'];
+  return <div className="shell">
+    <aside><Brand /><small className="side-label">WORKSPACE</small>
+      <button className={page === 'Dashboard' ? 'active' : ''} onClick={() => setPage('Dashboard')}>▦　Dashboard</button>
+      <button className={page === 'CRM & Leads' ? 'active' : ''} onClick={() => setPage('CRM & Leads')}>♙　CRM & Leads</button>
+      <small className="side-label">OPERATIONS</small>
+      {['Loan Management', 'Insurance', 'Banking BC', 'Government Schemes', 'Tasks & Follow-ups', 'Documents', ...adminModules].map(x => <div className="disabled" key={x}>{x}<em>Planned</em></div>)}
+      <footer><b>{ROLE_LABELS[role]}</b><small>{user.email}</small><button className="signout" onClick={logout}>Sign out</button></footer>
+    </aside>
+    <main><header><span>VERTEX FINCARE / {page}</span><span className="secure">● Secure session</span></header>
+      <section className="content"><Notice notice={notice} />
+        {page === 'Dashboard' ? <><div className="hero"><span className="eyebrow">CONTROL CENTER</span><h1>Business at a glance.</h1><p>Welcome to your Vertex FinCare workspace.</p><b className="role">{ROLE_LABELS[role]}</b></div>
+          <div className="metrics"><Metric title="Visible CRM leads" value={leads.length} /><Metric title="New leads" value={leads.filter(x => x.lead_status === 'new').length} /><Metric title="Follow-ups" value={leads.filter(x => x.lead_status === 'follow_up').length} /><Metric title="Converted" value={leads.filter(x => x.lead_status === 'converted').length} /></div>
+          <h2>Business modules</h2><div className="modules"><button onClick={() => setPage('CRM & Leads')}><b>♙　CRM & Leads</b><small>Customer records and follow-ups</small><em>Open module →</em></button>{['Loan Management', 'Insurance', 'Banking BC', 'Government Schemes', 'Tasks & Follow-ups', 'Documents', ...adminModules].map(x => <div key={x}><b>{x}</b><small>Workflow setup pending</small><em>Coming next</em></div>)}</div>
+        </> : <><div className="heading"><div><span className="eyebrow">CUSTOMER MANAGEMENT</span><h1>CRM & Leads</h1></div><button className="secondary" onClick={() => setPage('Dashboard')}>← Dashboard</button></div>
+          <div className="crm"><form className="card" onSubmit={saveLead}><h2>Add a lead</h2>
+            <label>Customer name *<input value={form.customer_name} onChange={e => setForm({ ...form, customer_name: e.target.value })} maxLength="120" required /></label>
+            <label>Mobile number *<input value={form.mobile_number} onChange={e => setForm({ ...form, mobile_number: e.target.value.replace(/\D/g, '').slice(0, 10) })} inputMode="numeric" maxLength="10" placeholder="10-digit mobile" required /></label>
+            <label>Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></label>
+            <label>Service category *<select value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value, subcategory_id: '', service_id: '' })} required><option value="">Select category</option>{categories.map(x => <option key={x.id} value={x.id}>{x.category_name}</option>)}</select></label>
+            <label>Service subcategory *<select value={form.subcategory_id} onChange={e => setForm({ ...form, subcategory_id: e.target.value, service_id: '' })} required disabled={!form.category_id}><option value="">Select subcategory</option>{subcategories.filter(x => x.category_id === form.category_id).map(x => <option key={x.id} value={x.id}>{x.subcategory_name}</option>)}</select></label>
+            <label>Service *<select value={form.service_id} onChange={e => setForm({ ...form, service_id: e.target.value })} required disabled={!form.subcategory_id}><option value="">Select service</option>{services.filter(x => x.subcategory_id === form.subcategory_id).map(x => <option key={x.id} value={x.id}>{x.service_name}</option>)}</select></label>
+            <label>Lead status<select value={form.lead_status} onChange={e => setForm({ ...form, lead_status: e.target.value })}>{STATUSES.map(x => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></label>
+            <label>Next follow-up<input type="date" value={form.next_followup_at} onChange={e => setForm({ ...form, next_followup_at: e.target.value })} /></label>
+            <label>Notes<textarea rows="3" value={form.lead_description} onChange={e => setForm({ ...form, lead_description: e.target.value })} /></label>
+            <button disabled={busy}>{busy ? 'Saving…' : 'Save customer lead'}</button>
+          </form>
+          <section className="card"><div className="heading"><h2>Lead register</h2><button className="secondary" onClick={loadLeads}>Refresh</button></div>
+            <div className="filters"><input placeholder="Search name, mobile or lead code" value={search} onChange={e => setSearch(e.target.value)} /><select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">All statuses</option>{STATUSES.map(x => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></div>
+            {visibleLeads.map(lead => <article className="lead" key={lead.id}><div className="heading"><b>{lead.customer?.full_name || 'Customer details restricted'}</b><span className="role">{lead.lead_status}</span></div><p>{lead.customer?.mobile_number || '—'} · {lead.service?.service_name || lead.lead_title || 'Service not set'}</p><small>Follow-up: {lead.next_followup_at ? new Date(lead.next_followup_at).toLocaleDateString() : 'Not scheduled'}</small><button className="small" onClick={() => updateStatus(lead)}>Update status</button></article>)}
+            {!visibleLeads.length && <p className="empty">No leads found for this view.</p>}
+          </section></div>
+        </>}
+      </section>
+    </main>
+  </div>;
 }
-function Brand(){return <div className="brand"><strong>V</strong><div><b>VERTEX FINCARE</b><small>Business Operating System</small></div></div>}
-function Metric({title,value}){return <div className="metric"><small>{title}</small><b>{value}</b></div>}
+
+function Brand() { return <div className="brand"><strong>V</strong><div><b>VERTEX FINCARE</b><small>Business Operating System</small></div></div>; }
+function Notice({ notice }) { return notice.text ? <div className={'notice ' + notice.type}>{notice.text}</div> : null; }
+function Metric({ title, value }) { return <div className="metric"><small>{title}</small><b>{value}</b></div>; }
