@@ -189,7 +189,7 @@ export default function App() {
     setServiceFields([]); setServiceDocuments([]); setServiceAnswers({}); setCheckedDocuments({});
     if (!serviceId) return;
     const [fields, docs] = await Promise.all([
-      supabase.from('service_fields').select('id,field_key,field_label,field_type,options,is_required,display_order').eq('service_id', serviceId).order('display_order'),
+      supabase.from('service_fields').select('id,field_key,field_label,field_type,options,is_required,display_order').eq('service_id', serviceId).eq('is_active', true).order('display_order'),
       supabase.from('service_document_rules').select('id,document_name,description,is_mandatory,display_order').eq('service_id', serviceId).order('display_order')
     ]);
     if (fields.error || docs.error) { setNotice({ type: 'error', text: 'Service form could not load: ' + (fields.error || docs.error).message }); return; }
