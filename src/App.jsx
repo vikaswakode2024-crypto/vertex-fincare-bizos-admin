@@ -77,6 +77,8 @@ export default function App() {
   const [taskForm, setTaskForm] = useState({title:'',description:'',lead_id:'',assigned_to:'',priority:'normal',due_date:''});
   const [financeData, setFinanceData] = useState({ transactions: [], expenses: [], commissions: [], incentives: [], salaries: [] });
   const [financeLoading, setFinanceLoading] = useState(false);
+  const [expenseBusy, setExpenseBusy] = useState(false);
+  const [expenseEntry, setExpenseEntry] = useState({expense_category:'Office',description:'',amount:'',expense_date:new Date().toISOString().slice(0,10),payment_status:'pending'});
   const [revenueUsers, setRevenueUsers] = useState([]);
   const [staffTargets, setStaffTargets] = useState([]);
   const [commissionReceipts, setCommissionReceipts] = useState([]);
@@ -348,6 +350,22 @@ export default function App() {
     }
     setRevealedCustomerPan(data || 'PAN not recorded');
     window.setTimeout(() => setRevealedCustomerPan(''), 5000);
+  }
+
+  async function saveBusinessExpense(event) {
+    event.preventDefault();
+    if(!isAdmin || Number(expenseEntry.amount)<=0 || !expenseEntry.description.trim()){setNotice({type:'error',text:'Enter a description and a valid amount.'});return;}
+    setExpenseBusy(true);
+    const payload={expense_category:expenseEntry.expense_category,description:expenseEntry.description.trim(),amount:Number(expenseEntry.amount),expense_date:expenseEntry.expense_date,payment_status:expenseEntry.payment_status,paid_at:expenseEntry.payment_status==='paid'?new Date().toISOString():null,recorded_by:user.id};
+    const {error}=await supabase.from('business_expenses').insert(payload);
+    if(error)setNotice({type:'error',text:'Expense could not be saved: '+error.message});
+    else {setNotice({type:'success',text:'Business expense saved.'});setExpenseEntry({expense_category:'Office',description:'',amount:'',expense_date:new Date().toISOString().slice(0,10),payment_status:'pending'});await loadFinance();}
+    setExpenseBusy(false);
+  }
+  async function updateExpenseStatus(expense,next) {
+    const {error}=await supabase.from('business_expenses').update({payment_status:next,paid_at:next==='paid'?(expense.paid_at||new Date().toISOString()):null}).eq('id',expense.id);
+    if(error)setNotice({type:'error',text:'Expense status update failed: '+error.message});
+    else await loadFinance();
   }
 
   async function loadTasks() {
@@ -803,7 +821,16 @@ export default function App() {
               </article>)}
               {!commissionReceipts.length && <p className="empty">No business commission receipts recorded yet.</p>}
             </section>}
-            {isAdmin && <section className="card"><h2>Business expenses</h2>{financeData.expenses.map(x => <article className="lead" key={x.id}><b>{x.expense_category} · ₹{Number(x.amount).toLocaleString('en-IN')}</b><p>{x.description}</p><small>{x.expense_date} · {x.payment_status}</small></article>)}{!financeData.expenses.length && <p className="empty">No expense records available.</p>}</section>}
+            {isAdmin && <section className="card"><h2>Business expenses</h2>
+              <form className="target-form" onSubmit={saveBusinessExpense}>
+                <label>Expense category<select value={expenseEntry.expense_category} onChange={e=>setExpenseEntry(v=>({...v,expense_category:e.target.value}))}>{['Office','Rent','Electricity','Internet','Marketing','Travel','Staff','Software','Bank Charges','Other'].map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+                <label>Description *<input value={expenseEntry.description} onChange={e=>setExpenseEntry(v=>({...v,description:e.target.value}))} required /></label>
+                <label>Amount (₹) *<input type="number" min="0.01" step="0.01" value={expenseEntry.amount} onChange={e=>setExpenseEntry(v=>({...v,amount:e.target.value}))} required /></label>
+                <label>Expense date<input type="date" value={expenseEntry.expense_date} onChange={e=>setExpenseEntry(v=>({...v,expense_date:e.target.value}))} required /></label>
+                <label>Payment status<select value={expenseEntry.payment_status} onChange={e=>setExpenseEntry(v=>({...v,payment_status:e.target.value}))}><option value="pending">Pending</option><option value="paid">Paid</option></select></label>
+                <button disabled={expenseBusy}>{expenseBusy?'Saving…':'Add business expense'}</button>
+              </form>
+              {financeData.expenses.map(x => <article className="lead" key={x.id}><b>{x.expense_category} · ₹{Number(x.amount).toLocaleString('en-IN')}</b><p>{x.description}</p><small>{x.expense_date} · {x.payment_status}</small><label>Payment status<select value={x.payment_status} onChange={e=>updateExpenseStatus(x,e.target.value)}><option value="pending">Pending</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option></select></label></article>)}{!financeData.expenses.length && <p className="empty">No expense records available.</p>}</section>}
             {financeData.transactions.length > 0 && <section className="card"><h2>{isAdmin ? 'Business transactions' : 'My transactions'}</h2>{financeData.transactions.map(x => <article className="lead" key={x.id}><b>{x.category} · ₹{Number(x.amount).toLocaleString('en-IN')}</b><p>{x.description || x.transaction_type}</p><small>{x.transaction_date} · {x.payment_status}</small></article>)}</section>}
             {financeData.commissions.length > 0 && <section className="card"><h2>{isAdmin ? 'Commission register' : 'My commissions'}</h2>{financeData.commissions.map(x => <article className="lead" key={x.id}><b>₹{Number(x.commission_amount).toLocaleString('en-IN')} · {x.commission_status}</b><p>{x.notes || 'Commission record'}</p><small>Earned: {x.earned_at ? new Date(x.earned_at).toLocaleDateString() : '—'} · Received: {x.received_at ? new Date(x.received_at).toLocaleDateString() : 'Pending'}</small></article>)}</section>}
             {financeData.incentives.length > 0 && <section className="card"><h2>Incentives</h2>{financeData.incentives.map(x => <article className="lead" key={x.id}><b>₹{Number(x.incentive_amount).toLocaleString('en-IN')} · {x.incentive_status}</b><p>{x.target_description || 'Incentive'}</p><small>{x.period_start} to {x.period_end} · Paid: {x.paid_at ? new Date(x.paid_at).toLocaleDateString() : 'Pending'}</small></article>)}</section>}
