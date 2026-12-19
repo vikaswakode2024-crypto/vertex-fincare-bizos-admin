@@ -578,10 +578,14 @@ export default function App() {
     const missing = applicableServiceFields.filter(x => x.is_required && (x.field_type === 'checkbox' ? serviceAnswers[x.field_key] !== 'true' : !String(serviceAnswers[x.field_key] ?? '').trim()));
     const invalidServicePhones = applicableServiceFields.filter(x => x.field_type === 'phone' && String(serviceAnswers[x.field_key] ?? '').trim() && !/^\d{10}$/.test(String(serviceAnswers[x.field_key]).trim()));
     if (invalidServicePhones.length) { setNotice({type:'error',text:'Enter exactly 10 digits for: '+invalidServicePhones.map(x=>x.field_label).join(', ')}); return; }
+    const invalidServiceEmails = applicableServiceFields.filter(x => x.field_type === 'email' && String(serviceAnswers[x.field_key] ?? '').trim() && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(serviceAnswers[x.field_key]).trim()));
+    if (invalidServiceEmails.length) { setNotice({type:'error',text:'Enter valid email addresses for: '+invalidServiceEmails.map(x=>x.field_label).join(', ')}); return; }
+    const invalidServiceNumbers = applicableServiceFields.filter(x => x.field_type === 'number' && String(serviceAnswers[x.field_key] ?? '').trim() && !Number.isFinite(Number(serviceAnswers[x.field_key])));
+    if (invalidServiceNumbers.length) { setNotice({type:'error',text:'Enter valid numbers for: '+invalidServiceNumbers.map(x=>x.field_label).join(', ')}); return; }
     if (missing.length) { setNotice({ type: 'error', text: 'Complete required service fields: ' + missing.map(x => x.field_label).join(', ') }); return; }
     const serviceDetails = (applicableServiceFields.length ? '\nSERVICE DETAILS\n' + applicableServiceFields.map(x => x.field_label + ': ' + (serviceAnswers[x.field_key] ?? '')).join('\n') : '') + (isPersonalJoint ? '\nJOINT APPLICANT DETAILS\n' + ['joint_applicant_name','joint_date_of_birth','joint_employment_type','joint_monthly_income','joint_existing_emi','joint_cibil_score'].map(k => ({joint_applicant_name:'Joint Applicant Name',joint_date_of_birth:'Joint Applicant Date of Birth',joint_employment_type:'Joint Applicant Employment Type',joint_monthly_income:'Joint Applicant Monthly Income',joint_existing_emi:'Joint Applicant Existing Monthly EMI',joint_cibil_score:'Joint Applicant CIBIL Score'}[k] + ': ' + (serviceAnswers[k] || ''))).join('\n') : '');
     setBusy(true); setNotice({ type: '', text: '' });
-    const { data: leadId, error } = await supabase.rpc('create_crm_lead_v2', {
+    const { data: leadId, error } = await supabase.rpc('create_crm_lead_v3', {
       p_customer_name: [form.first_name, form.middle_name, form.last_name].filter(x => x.trim()).join(' ').toUpperCase(),
       p_first_name: form.first_name.trim().toUpperCase(),
       p_middle_name: form.middle_name.trim().toUpperCase() || null,
@@ -599,7 +603,8 @@ export default function App() {
       p_service_id: form.service_id,
       p_lead_status: form.lead_status,
       p_next_followup_at: form.next_followup_at ? new Date(form.next_followup_at + 'T12:00:00').toISOString() : null,
-      p_lead_description: (form.lead_description.trim() + serviceDetails).trim() || null
+      p_lead_description: (form.lead_description.trim() + serviceDetails).trim() || null,
+      p_service_form_data: serviceAnswers
     });
     if (error) setNotice({ type: 'error', text: 'Lead not saved: ' + error.message });
     else {
