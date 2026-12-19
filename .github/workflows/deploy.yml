@@ -34,6 +34,13 @@ jobs:
         if: github.ref == 'refs/heads/main'
         with:
           path: dist
+      - name: Upload branch preview build
+        uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/bizos-react-admin'
+        with:
+          name: bizos-preview-${{ github.sha }}
+          path: dist
+          retention-days: 7
   deploy:
     if: github.ref == 'refs/heads/main'
     environment:
