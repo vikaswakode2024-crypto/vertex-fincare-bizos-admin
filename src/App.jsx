@@ -30,6 +30,12 @@ export default function App() {
   const [updatingLeadId, setUpdatingLeadId] = useState(null);
   const [financeData, setFinanceData] = useState({ transactions: [], expenses: [], commissions: [], incentives: [], salaries: [] });
   const [financeLoading, setFinanceLoading] = useState(false);
+  const [revenueUsers, setRevenueUsers] = useState([]);
+  const [staffTargets, setStaffTargets] = useState([]);
+  const [commissionReceipts, setCommissionReceipts] = useState([]);
+  const [targetForm, setTargetForm] = useState({ staff_user_id: '', target_received_commission: '', period_start: new Date().toISOString().slice(0, 7) + '-01', period_end: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10) });
+  const [receiptForm, setReceiptForm] = useState({ lead_id: '', gross_amount: '', received_at: new Date().toISOString().slice(0, 10), generator_user_id: '', converter_user_id: '', receipt_reference: '', notes: '' });
+  const [revenueBusy, setRevenueBusy] = useState(false);
   const [form, setForm] = useState({ customer_name: '', mobile_number: '', email: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
 
   const user = session?.user;
@@ -174,6 +180,83 @@ export default function App() {
     if (firstError) setNotice({ type: 'error', text: 'Finance records could not load: ' + firstError.message });
     setFinanceData({ transactions: results[0].data || [], expenses: results[1].data || [], commissions: results[2].data || [], incentives: results[3].data || [], salaries: results[4].data || [] });
     setFinanceLoading(false);
+    if (isAdmin) await loadRevenueAdmin();
+  }
+
+  async function loadRevenueAdmin() {
+    const [members, profiles, targets, receipts, runs] = await Promise.all([
+      supabase.from('user_roles').select('user_id,roles(role_key)').order('assigned_at', { ascending: true }),
+      supabase.from('profiles').select('id,full_name'),
+      supabase.from('staff_monthly_targets').select('id,staff_user_id,period_start,period_end,target_received_commission,is_locked').order('period_start', { ascending: false }).limit(100),
+      supabase.from('business_commission_receipts').select('id,lead_id,gross_amount,received_at,generator_user_id,converter_user_id,receipt_reference,notes').order('received_at', { ascending: false }).limit(100),
+      supabase.from('revenue_distribution_runs').select('id,receipt_id,net_commission,business_owner_share,team_pool,retained_team_share')
+    ]);
+    const err = [members, profiles, targets, receipts, runs].find(x => x.error)?.error;
+    if (err) { setNotice({ type: 'error', text: 'Revenue setup could not load: ' + err.message }); return; }
+    const profileMap = new Map((profiles.data || []).map(x => [x.id, x]));
+    const users = (members.data || []).filter(x => ['partner', 'staff'].includes(x.roles?.role_key)).map(x => ({
+      user_id: x.user_id, role: x.roles.role_key, full_name: profileMap.get(x.user_id)?.full_name || x.user_id
+    }));
+    const runMap = new Map((runs.data || []).map(x => [x.receipt_id, x]));
+    setRevenueUsers(users);
+    setStaffTargets((targets.data || []).map(x => ({ ...x, staff_name: profileMap.get(x.staff_user_id)?.full_name || x.staff_user_id })));
+    setCommissionReceipts((receipts.data || []).map(x => ({
+      ...x, generator_name: profileMap.get(x.generator_user_id)?.full_name || '—',
+      converter_name: profileMap.get(x.converter_user_id)?.full_name || '—',
+      distribution: runMap.get(x.id) || null
+    })));
+  }
+
+  async function saveStaffTarget(event) {
+    event.preventDefault();
+    if (!targetForm.staff_user_id || Number(targetForm.target_received_commission) <= 0) {
+      setNotice({ type: 'error', text: 'Select Staff and enter a target greater than zero.' }); return;
+    }
+    setRevenueBusy(true);
+    const { error } = await supabase.from('staff_monthly_targets').upsert({
+      staff_user_id: targetForm.staff_user_id,
+      period_start: targetForm.period_start,
+      period_end: targetForm.period_end,
+      target_received_commission: Number(targetForm.target_received_commission),
+      is_locked: true,
+      set_by: user.id
+    }, { onConflict: 'staff_user_id,period_start,period_end' });
+    if (error) setNotice({ type: 'error', text: 'Target not saved: ' + error.message });
+    else { setNotice({ type: 'success', text: 'Staff monthly target saved and locked.' }); await loadRevenueAdmin(); }
+    setRevenueBusy(false);
+  }
+
+  async function saveCommissionReceipt(event) {
+    event.preventDefault();
+    if (!receiptForm.lead_id || !receiptForm.generator_user_id || !receiptForm.converter_user_id || Number(receiptForm.gross_amount) <= 0) {
+      setNotice({ type: 'error', text: 'Complete Lead, amount, Generator and Converter.' }); return;
+    }
+    setRevenueBusy(true);
+    const { error } = await supabase.from('business_commission_receipts').insert({
+      lead_id: receiptForm.lead_id,
+      gross_amount: Number(receiptForm.gross_amount),
+      received_at: new Date(receiptForm.received_at + 'T12:00:00').toISOString(),
+      generator_user_id: receiptForm.generator_user_id,
+      converter_user_id: receiptForm.converter_user_id,
+      receipt_reference: receiptForm.receipt_reference.trim() || null,
+      notes: receiptForm.notes.trim() || null,
+      recorded_by: user.id
+    });
+    if (error) setNotice({ type: 'error', text: 'Commission receipt not saved: ' + error.message });
+    else {
+      setNotice({ type: 'success', text: 'Received commission recorded. Direct expenses can be linked before distribution.' });
+      setReceiptForm({ lead_id: '', gross_amount: '', received_at: new Date().toISOString().slice(0, 10), generator_user_id: '', converter_user_id: '', receipt_reference: '', notes: '' });
+      await loadRevenueAdmin();
+    }
+    setRevenueBusy(false);
+  }
+
+  async function createDistribution(receiptId) {
+    setRevenueBusy(true);
+    const { data, error } = await supabase.rpc('create_revenue_distribution', { p_receipt_id: receiptId });
+    if (error) setNotice({ type: 'error', text: 'Distribution failed: ' + error.message });
+    else { setNotice({ type: 'success', text: 'Revenue distribution calculated and payout records created.' }); await loadRevenueAdmin(); await loadFinance(); }
+    setRevenueBusy(false);
   }
 
   async function saveLead(event) {
@@ -274,6 +357,38 @@ export default function App() {
           <p className="muted">{isAdmin ? 'Business-wide financial records. Access is still enforced by database Row Level Security.' : 'Only financial records permitted for your own account are displayed.'}</p>
           {financeLoading ? <p className="empty">Loading financial records…</p> : <>
             <div className="metrics"><Metric title="Transactions" value={financeData.transactions.length} /><Metric title={isAdmin ? 'Business expenses' : role === 'partner' ? 'My commissions' : 'My incentives'} value={isAdmin ? financeData.expenses.length : role === 'partner' ? financeData.commissions.length : financeData.incentives.length} />{role !== 'partner' && <Metric title="Incentive records" value={financeData.incentives.length} />}<Metric title={isAdmin ? 'Salary records' : 'My salary records'} value={financeData.salaries.length} /></div>
+            {isAdmin && <section className="card"><h2>Revenue distribution setup</h2>
+              <p className="muted">Business Owner: 50%. Team Pool: 50%. Partner receives Commission; Staff receives Incentive only after meeting the locked monthly received-commission target.</p>
+              <form className="target-form" onSubmit={saveStaffTarget}>
+                <h3>Set Staff monthly target</h3>
+                <label>Staff<select value={targetForm.staff_user_id} onChange={e => setTargetForm({ ...targetForm, staff_user_id: e.target.value })} required><option value="">Select Staff</option>{revenueUsers.filter(x => x.role === 'staff').map(x => <option key={x.user_id} value={x.user_id}>{x.full_name}</option>)}</select></label>
+                <label>Target period start<input type="date" value={targetForm.period_start} onChange={e => setTargetForm({ ...targetForm, period_start: e.target.value })} required /></label>
+                <label>Target period end<input type="date" value={targetForm.period_end} onChange={e => setTargetForm({ ...targetForm, period_end: e.target.value })} required /></label>
+                <label>Received Commission Target (₹)<input type="number" min="1" step="0.01" value={targetForm.target_received_commission} onChange={e => setTargetForm({ ...targetForm, target_received_commission: e.target.value })} required /></label>
+                <button disabled={revenueBusy}>Save & lock target</button>
+              </form>
+              <div className="target-list">{staffTargets.map(x => <article className="lead" key={x.id}><b>{x.staff_name} · ₹{Number(x.target_received_commission).toLocaleString('en-IN')}</b><small>{x.period_start} to {x.period_end} · {x.is_locked ? 'Locked' : 'Open'}</small></article>)}</div>
+              <hr />
+              <form className="target-form" onSubmit={saveCommissionReceipt}>
+                <h3>Record received business commission</h3>
+                <label>Converted Lead<select value={receiptForm.lead_id} onChange={e => setReceiptForm({ ...receiptForm, lead_id: e.target.value })} required><option value="">Select Lead</option>{leads.filter(x => x.lead_status === 'converted').map(x => <option key={x.id} value={x.id}>{x.lead_code || x.id.slice(0, 8)} · {x.customer?.full_name || 'Customer'}</option>)}</select></label>
+                <label>Gross Commission Received (₹)<input type="number" min="0.01" step="0.01" value={receiptForm.gross_amount} onChange={e => setReceiptForm({ ...receiptForm, gross_amount: e.target.value })} required /></label>
+                <label>Received date<input type="date" value={receiptForm.received_at} onChange={e => setReceiptForm({ ...receiptForm, received_at: e.target.value })} required /></label>
+                <label>Lead Generator<select value={receiptForm.generator_user_id} onChange={e => setReceiptForm({ ...receiptForm, generator_user_id: e.target.value })} required><option value="">Select Generator</option>{revenueUsers.map(x => <option key={x.user_id} value={x.user_id}>{x.full_name} ({x.role})</option>)}</select></label>
+                <label>Lead Converter<select value={receiptForm.converter_user_id} onChange={e => setReceiptForm({ ...receiptForm, converter_user_id: e.target.value })} required><option value="">Select Converter</option>{revenueUsers.map(x => <option key={x.user_id} value={x.user_id}>{x.full_name} ({x.role})</option>)}</select></label>
+                <label>Receipt reference<input value={receiptForm.receipt_reference} onChange={e => setReceiptForm({ ...receiptForm, receipt_reference: e.target.value })} /></label>
+                <label>Notes<textarea rows="2" value={receiptForm.notes} onChange={e => setReceiptForm({ ...receiptForm, notes: e.target.value })} /></label>
+                <button disabled={revenueBusy}>Save received commission</button>
+              </form>
+              <h3>Received commissions & distributions</h3>
+              {commissionReceipts.map(x => <article className="lead" key={x.id}>
+                <b>₹{Number(x.gross_amount).toLocaleString('en-IN')} · {new Date(x.received_at).toLocaleDateString()}</b>
+                <p>Generator: {x.generator_name} · Converter: {x.converter_name}</p>
+                <small>Lead: {x.lead_id.slice(0, 8)} · Ref: {x.receipt_reference || '—'}</small>
+                {x.distribution ? <p>Net ₹{Number(x.distribution.net_commission).toLocaleString('en-IN')} · Owner ₹{Number(x.distribution.business_owner_share).toLocaleString('en-IN')} · Team Pool ₹{Number(x.distribution.team_pool).toLocaleString('en-IN')} · Retained ₹{Number(x.distribution.retained_team_share).toLocaleString('en-IN')}</p> : <button className="small" disabled={revenueBusy} onClick={() => createDistribution(x.id)}>Calculate & create payout records</button>}
+              </article>)}
+              {!commissionReceipts.length && <p className="empty">No business commission receipts recorded yet.</p>}
+            </section>}
             {isAdmin && <section className="card"><h2>Business expenses</h2>{financeData.expenses.map(x => <article className="lead" key={x.id}><b>{x.expense_category} · ₹{Number(x.amount).toLocaleString('en-IN')}</b><p>{x.description}</p><small>{x.expense_date} · {x.payment_status}</small></article>)}{!financeData.expenses.length && <p className="empty">No expense records available.</p>}</section>}
             {financeData.transactions.length > 0 && <section className="card"><h2>{isAdmin ? 'Business transactions' : 'My transactions'}</h2>{financeData.transactions.map(x => <article className="lead" key={x.id}><b>{x.category} · ₹{Number(x.amount).toLocaleString('en-IN')}</b><p>{x.description || x.transaction_type}</p><small>{x.transaction_date} · {x.payment_status}</small></article>)}</section>}
             {financeData.commissions.length > 0 && <section className="card"><h2>{isAdmin ? 'Commission register' : 'My commissions'}</h2>{financeData.commissions.map(x => <article className="lead" key={x.id}><b>₹{Number(x.commission_amount).toLocaleString('en-IN')} · {x.commission_status}</b><p>{x.notes || 'Commission record'}</p><small>Earned: {x.earned_at ? new Date(x.earned_at).toLocaleDateString() : '—'} · Received: {x.received_at ? new Date(x.received_at).toLocaleDateString() : 'Pending'}</small></article>)}</section>}
