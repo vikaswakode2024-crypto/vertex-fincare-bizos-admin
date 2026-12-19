@@ -246,7 +246,8 @@ export default function App() {
     (rr.data||[]).forEach(row=>{const key=row.roles?.role_key;if(allowed.has(key)){const a=roleMap.get(row.user_id)||[];a.push({key,name:row.roles?.role_name||ROLE_LABELS[key]||key});roleMap.set(row.user_id,a);}});
     const directory=(pr.data||[]).filter(p=>roleMap.has(p.id)).map(p=>({...p,roles:roleMap.get(p.id)}));
     setTeams(tr.data||[]);setTeamDirectory(directory);
-    const wantedTeamId=preferredTeamId||selectedTeamId;\n    const id=wantedTeamId&&(tr.data||[]).some(t=>t.id===wantedTeamId)?wantedTeamId:(tr.data||[])[0]?.id||'';
+    const wantedTeamId=preferredTeamId||selectedTeamId;
+    const id=wantedTeamId&&(tr.data||[]).some(t=>t.id===wantedTeamId)?wantedTeamId:(tr.data||[])[0]?.id||'';
     setSelectedTeamId(id);
     if(id){const {data,error}=await supabase.from('team_members').select('id,team_id,user_id,added_by,joined_at').eq('team_id',id);if(error){setNotice({type:'error',text:'Team members could not load: '+error.message});return;}setTeamMembers(data||[]);}else setTeamMembers([]);
   }
