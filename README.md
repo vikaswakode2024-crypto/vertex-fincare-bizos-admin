@@ -21,3 +21,6 @@ Add repository Actions variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY
 
 ## Scope
 Authentication, password reset email, role detection, responsive dashboard, CRM lead creation/list/search/status update, exact 10-digit mobile validation, uppercase customer names and lowercase email normalization. Other modules are planned and not yet operational.
+
+
+Feature branch: `bizos-react-admin`. This branch runs build validation only; production Pages deployment remains restricted to `main`.
