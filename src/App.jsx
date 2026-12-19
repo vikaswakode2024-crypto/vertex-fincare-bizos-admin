@@ -778,9 +778,9 @@ export default function App() {
               <label>Joint Applicant CIBIL Score<input type="number" min="300" max="900" value={serviceAnswers.joint_cibil_score || ''} onChange={e => setServiceAnswers(v => ({ ...v, joint_cibil_score: e.target.value }))} /></label>
             </section>}
             {!!serviceDocuments.length && <section className="service-form"><h3>Document checklist</h3>{serviceDocuments.map(doc => <label className="document-check" key={doc.id}><input type="checkbox" checked={!!checkedDocuments[doc.id]} onChange={e => setCheckedDocuments(v => ({ ...v, [doc.id]: e.target.checked }))} /><span>{doc.document_name}{doc.is_mandatory ? ' *' : ' (Optional)'}</span></label>)}</section>}
-            {serviceFields.find(field => field.field_key === 'preferred_lender') && <label>Preferred Bank / NBFC<input type="text" value={serviceAnswers.preferred_lender || ''} onChange={e => setServiceAnswers(v => ({ ...v, preferred_lender: e.target.value }))} /></label>}
             <label>Lead status *<select required value={form.lead_status} onChange={e => setForm({ ...form, lead_status: e.target.value })}>{STATUSES.map(x => <option key={x} value={x}>{x.replaceAll('_', ' ')}</option>)}</select></label>
             <label>Next follow-up<input type="date" value={form.next_followup_at} onChange={e => setForm({ ...form, next_followup_at: e.target.value })} /></label>
+            {serviceFields.find(field => field.field_key === 'preferred_lender') && <label>Preferred Bank / NBFC<input type="text" value={serviceAnswers.preferred_lender || ''} onChange={e => setServiceAnswers(v => ({ ...v, preferred_lender: e.target.value }))} /></label>}
             <label>Notes<textarea rows="3" value={form.lead_description} onChange={e => setForm({ ...form, lead_description: e.target.value })} /></label>
             <button disabled={busy}>{busy ? 'Saving…' : 'Save customer lead'}</button>
           </form>
