@@ -441,18 +441,28 @@ export default function App() {
     const applicantType = serviceAnswers.applicant_type || '';
     const serviceName = services.find(x => x.id === form.service_id)?.service_name || '';
     const personalCategory = serviceAnswers.employment_type || '';
-    const categoryFieldKeys = {
+    const personalFields = {
       'Salaried': ['organization_type','organization_name','designation','work_experience','monthly_income'],
       'Self-Employed Professional': ['professional_type','practice_experience','annual_income'],
       'Business Owner': ['business_constitution','business_name','business_vintage','annual_turnover'],
       'Pensioner': ['pension_type','pension_bank','monthly_pension']
     };
-    const personalCategoryKeys = Object.values(categoryFieldKeys).flat();
+    const homeFields = {
+      'Salaried': ['organization_type','organization_name','designation','work_experience','monthly_income'],
+      'Self-Employed Professional': ['professional_type','practice_experience','annual_income'],
+      'Self-Employed Business Owner': ['business_constitution','business_name','business_vintage','annual_turnover'],
+      'NRI / PIO / OCI': ['residency_status','country_of_residence','overseas_employment_type','overseas_employer_business','overseas_work_experience','foreign_monthly_income','income_currency','indian_bank_account_type'],
+      'Pensioner': ['pension_type','pension_bank','monthly_pension']
+    };
+    const homeKeys = Object.values(homeFields).flat();
+    const personalKeys = Object.values(personalFields).flat();
     const applicableServiceFields = serviceFields.filter(x => {
       if (serviceName === 'Personal Loan Application Assistance') {
-        if (personalCategoryKeys.includes(x.field_key)) return (categoryFieldKeys[personalCategory] || []).includes(x.field_key);
+        if (personalKeys.includes(x.field_key)) return (personalFields[personalCategory] || []).includes(x.field_key);
         return true;
       }
+      if (serviceName === 'Home Loan Application Assistance' && homeKeys.includes(x.field_key)) return (homeFields[personalCategory] || []).includes(x.field_key);
+      if (serviceName === 'Home Loan Application Assistance' && x.field_key === 'monthly_income') return personalCategory === 'Salaried';
       if (x.field_key === 'date_of_birth') return applicantType !== 'Business';
       if (['firm_name','business_constitution','business_registration_number','business_pan','gstin','business_address','business_start_date'].includes(x.field_key)) return applicantType === 'Business';
       return true;
@@ -709,16 +719,44 @@ export default function App() {
                 'Business Owner': ['business_constitution','business_name','business_vintage','annual_turnover'],
                 'Pensioner': ['pension_type','pension_bank','monthly_pension']
               };
-              const personalKeys = Object.values(personalFields).flat();
-              if (selectedService === 'Personal Loan Application Assistance') {
-                if (personalKeys.includes(field.field_key)) return (personalFields[category] || []).includes(field.field_key);
-                if (field.field_key === 'monthly_income') return category !== 'Pensioner';
-                return true;
-              }
+              const homeFields = {
+                'Salaried': ['organization_type','organization_name','designation','work_experience','monthly_income'],
+                'Self-Employed Professional': ['professional_type','practice_experience','annual_income'],
+                'Self-Employed Business Owner': ['business_constitution','business_name','business_vintage','annual_turnover'],
+                'NRI / PIO / OCI': ['residency_status','country_of_residence','overseas_employment_type','overseas_employer_business','overseas_work_experience','foreign_monthly_income','income_currency','indian_bank_account_type'],
+                'Pensioner': ['pension_type','pension_bank','monthly_pension']
+              };
+              const keys = Object.values(selectedService === 'Home Loan Application Assistance' ? homeFields : personalFields).flat();
+              const map = selectedService === 'Home Loan Application Assistance' ? homeFields : personalFields;
+              if (keys.includes(field.field_key)) return (map[category] || []).includes(field.field_key);
+              if (selectedService === 'Home Loan Application Assistance' && field.field_key === 'monthly_income') return category === 'Salaried';
               if (field.field_key === 'date_of_birth') return (serviceAnswers.applicant_type || '') !== 'Business';
               if (['firm_name','business_constitution','business_registration_number','business_pan','gstin','business_address','business_start_date'].includes(field.field_key)) return serviceAnswers.applicant_type === 'Business';
               return true;
-            }).length && <section className="service-form"><h3>{serviceAnswers.applicant_type === 'Business' ? 'Business / Firm Details' : 'Service-specific details'}</h3>{serviceFields.filter(field => field.field_key === 'date_of_birth' ? (serviceAnswers.applicant_type || '') !== 'Business' : ['firm_name','business_constitution','business_registration_number','business_pan','gstin','business_address','business_start_date'].includes(field.field_key) ? serviceAnswers.applicant_type === 'Business' : true).map(field => <label key={field.id}>{field.field_label}{field.is_required ? ' *' : ''}{['select','radio'].includes(field.field_type) ? <select required={field.is_required} value={serviceAnswers[field.field_key] || ''} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: e.target.value }))}><option value="">Select</option>{(Array.isArray(field.options) ? field.options : []).map((o,i) => <option key={i} value={typeof o === 'string' ? o : o.value ?? o.label}>{typeof o === 'string' ? o : o.label ?? o.value}</option>)}</select> : field.field_type === 'textarea' ? <textarea required={field.is_required} value={serviceAnswers[field.field_key] || ''} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: e.target.value }))} /> : field.field_type === 'checkbox' ? <input type="checkbox" required={field.is_required} checked={serviceAnswers[field.field_key] === 'true'} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: String(e.target.checked) }))} /> : <input type={field.field_type === 'phone' ? 'tel' : ['number','email','date','tel','url'].includes(field.field_type) ? field.field_type : 'text'} inputMode={field.field_type === 'phone' ? 'numeric' : undefined} maxLength={field.field_type === 'phone' ? 10 : undefined} required={field.is_required} value={serviceAnswers[field.field_key] || ''} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: field.field_type === 'phone' ? e.target.value.replace(/\D/g, '').slice(0,10) : e.target.value }))} />}</label>)}</section>}
+            })).length && <section className="service-form"><h3>{serviceAnswers.applicant_type === 'Business' ? 'Business / Firm Details' : 'Service-specific details'}</h3>{serviceFields.filter(field => {
+              const selectedService = services.find(x => x.id === form.service_id)?.service_name || '';
+              const category = serviceAnswers.employment_type || '';
+              const personalFields = {
+                'Salaried': ['organization_type','organization_name','designation','work_experience','monthly_income'],
+                'Self-Employed Professional': ['professional_type','practice_experience','annual_income'],
+                'Business Owner': ['business_constitution','business_name','business_vintage','annual_turnover'],
+                'Pensioner': ['pension_type','pension_bank','monthly_pension']
+              };
+              const homeFields = {
+                'Salaried': ['organization_type','organization_name','designation','work_experience','monthly_income'],
+                'Self-Employed Professional': ['professional_type','practice_experience','annual_income'],
+                'Self-Employed Business Owner': ['business_constitution','business_name','business_vintage','annual_turnover'],
+                'NRI / PIO / OCI': ['residency_status','country_of_residence','overseas_employment_type','overseas_employer_business','overseas_work_experience','foreign_monthly_income','income_currency','indian_bank_account_type'],
+                'Pensioner': ['pension_type','pension_bank','monthly_pension']
+              };
+              const keys = Object.values(selectedService === 'Home Loan Application Assistance' ? homeFields : personalFields).flat();
+              const map = selectedService === 'Home Loan Application Assistance' ? homeFields : personalFields;
+              if (keys.includes(field.field_key)) return (map[category] || []).includes(field.field_key);
+              if (selectedService === 'Home Loan Application Assistance' && field.field_key === 'monthly_income') return category === 'Salaried';
+              if (field.field_key === 'date_of_birth') return (serviceAnswers.applicant_type || '') !== 'Business';
+              if (['firm_name','business_constitution','business_registration_number','business_pan','gstin','business_address','business_start_date'].includes(field.field_key)) return serviceAnswers.applicant_type === 'Business';
+              return true;
+            }).map(field => <label key={field.id}>{field.field_label}{field.is_required ? ' *' : ''}{['select','radio'].includes(field.field_type) ? <select required={field.is_required} value={serviceAnswers[field.field_key] || ''} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: e.target.value }))}><option value="">Select</option>{(Array.isArray(field.options) ? field.options : []).map((o,i) => <option key={i} value={typeof o === 'string' ? o : o.value ?? o.label}>{typeof o === 'string' ? o : o.label ?? o.value}</option>)}</select> : field.field_type === 'textarea' ? <textarea required={field.is_required} value={serviceAnswers[field.field_key] || ''} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: e.target.value }))} /> : field.field_type === 'checkbox' ? <input type="checkbox" required={field.is_required} checked={serviceAnswers[field.field_key] === 'true'} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: String(e.target.checked) }))} /> : <input type={field.field_type === 'phone' ? 'tel' : ['number','email','date','tel','url'].includes(field.field_type) ? field.field_type : 'text'} inputMode={field.field_type === 'phone' ? 'numeric' : undefined} maxLength={field.field_type === 'phone' ? 10 : undefined} required={field.is_required} value={serviceAnswers[field.field_key] || ''} onChange={e => setServiceAnswers(v => ({ ...v, [field.field_key]: field.field_type === 'phone' ? e.target.value.replace(/\D/g, '').slice(0,10) : e.target.value }))} />}</label>)}</section>}
             {services.find(x => x.id === form.service_id)?.service_name === 'Personal Loan Application Assistance' && serviceAnswers.applicant_type === 'Joint Applicant' && <section className="service-form"><h3>Second Applicant / Joint Applicant Details</h3>
               <label>Joint Applicant Full Name *<input value={serviceAnswers.joint_applicant_name || ''} onChange={e => setServiceAnswers(v => ({ ...v, joint_applicant_name: e.target.value.replace(/[^\\p{L}\\p{M} ]/gu, '').toUpperCase() }))} required /></label>
               <label>Joint Applicant Date of Birth<input type="date" value={serviceAnswers.joint_date_of_birth || ''} onChange={e => setServiceAnswers(v => ({ ...v, joint_date_of_birth: e.target.value }))} /></label>
