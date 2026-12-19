@@ -737,7 +737,7 @@ export default function App() {
               if (field.field_key === 'date_of_birth') return (serviceAnswers.applicant_type || '') !== 'Business';
               if (['firm_name','business_constitution','business_registration_number','business_pan','gstin','business_address','business_start_date'].includes(field.field_key)) return serviceAnswers.applicant_type === 'Business';
               return true;
-            })).length && <section className="service-form"><h3>{serviceAnswers.applicant_type === 'Business' ? 'Business / Firm Details' : 'Service-specific details'}</h3>{serviceFields.filter(field => {
+            }).length && <section className="service-form"><h3>{serviceAnswers.applicant_type === 'Business' ? 'Business / Firm Details' : 'Service-specific details'}</h3>{serviceFields.filter(field => {
               const selectedService = services.find(x => x.id === form.service_id)?.service_name || '';
               const category = serviceAnswers.employment_type || '';
               const personalFields = {
