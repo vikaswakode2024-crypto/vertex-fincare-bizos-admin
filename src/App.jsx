@@ -712,6 +712,8 @@ export default function App() {
             {!!form.subcategory_id && <label>Service *{servicesLoading ? <span className="muted"> Loading services…</span> : subcategoryServices.length===1 ? <span className="muted"> Automatically selected</span> : null}<select value={form.service_id} onChange={e => { const id = e.target.value; setForm(v => ({ ...v, service_id: id })); loadSelectedServiceDetails(id); }} required disabled={servicesLoading || !form.subcategory_id || subcategoryServices.length===1}><option value="">{servicesLoading?'Loading…':subcategoryServices.length?'Select service':'No active services found'}</option>{subcategoryServices.map(x => <option key={x.id} value={x.id}>{x.service_name}</option>)}</select></label>}
             {!!serviceFields.filter(field => { if (field.field_key === 'preferred_lender') return false;
               const selectedService = services.find(x => x.id === form.service_id)?.service_name || '';
+              const isBusinessLoan = ['Business Loan Application Assistance', 'Startup Business Loan Assistance'].includes(selectedService);
+              if (isBusinessLoan && ['applicant_type', 'date_of_birth', 'monthly_income'].includes(field.field_key)) return false;
               const category = serviceAnswers.employment_type || '';
               const personalFields = {
                 'Salaried': ['organization_type','organization_name','designation','work_experience','monthly_income'],
@@ -739,6 +741,8 @@ export default function App() {
               return true;
             }).length && <section className="service-form"><h3>{serviceAnswers.applicant_type === 'Business' ? 'Business / Firm Details' : 'Service-specific details'}</h3>{serviceFields.filter(field => { if (field.field_key === 'preferred_lender') return false;
               const selectedService = services.find(x => x.id === form.service_id)?.service_name || '';
+              const isBusinessLoan = ['Business Loan Application Assistance', 'Startup Business Loan Assistance'].includes(selectedService);
+              if (isBusinessLoan && ['applicant_type', 'date_of_birth', 'monthly_income'].includes(field.field_key)) return false;
               const category = serviceAnswers.employment_type || '';
               const personalFields = {
                 'Salaried': ['organization_type','organization_name','designation','work_experience','monthly_income'],
