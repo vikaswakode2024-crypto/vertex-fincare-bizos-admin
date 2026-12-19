@@ -77,3 +77,10 @@ body,.shell{background:var(--page-bg,#f4f6fa);color:var(--text,#172235)}
 .history-item b{display:block;font-size:12px;color:var(--navy)}
 .history-item small{display:block;font-size:10px;color:var(--muted);margin-top:4px}
 .history-item p{font-size:13px;margin:8px 0 2px;text-transform:capitalize}
+
+/* Customer profile detail panel */
+.profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.profile-grid>div{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0}
+.profile-grid small{font-size:10px;color:var(--muted)}
+.profile-grid b{font-size:12px;overflow-wrap:anywhere}
+.profile-wide{grid-column:1/-1}
