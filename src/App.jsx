@@ -53,6 +53,8 @@ export default function App() {
   const [leadHistory, setLeadHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [customerProfile, setCustomerProfile] = useState(null);
+  const [customerMatches, setCustomerMatches] = useState([]);
+  const [selectedExistingCustomerId, setSelectedExistingCustomerId] = useState('');
   const [assignmentOptions, setAssignmentOptions] = useState([]);
   const [assignmentTarget, setAssignmentTarget] = useState({});
   const [assignmentReason, setAssignmentReason] = useState({});
@@ -76,7 +78,7 @@ export default function App() {
   const [targetForm, setTargetForm] = useState({ staff_user_id: '', target_received_commission: '', period_start: new Date().toISOString().slice(0, 7) + '-01', period_end: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10) });
   const [receiptForm, setReceiptForm] = useState({ lead_id: '', gross_amount: '', received_at: new Date().toISOString().slice(0, 10), generator_user_id: '', converter_user_id: '', receipt_reference: '', notes: '' });
   const [revenueBusy, setRevenueBusy] = useState(false);
-  const [form, setForm] = useState({ first_name: '', middle_name: '', last_name: '', customer_name: '', mobile_number: '', email: '', state_code: '', state_name: '', district_code: '', district_name: '', taluka_code: '', taluka_name: '', pincode: '', post_office: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
+  const [form, setForm] = useState({ first_name: '', middle_name: '', last_name: '', customer_name: '', mobile_number: '', mother_name: '', pan_number: '', email: '', state_code: '', state_name: '', district_code: '', district_name: '', taluka_code: '', taluka_name: '', pincode: '', post_office: '', category_id: '', subcategory_id: '', service_id: '', lead_status: 'new', next_followup_at: '', lead_description: '' });
   const [indiaStates, setIndiaStates] = useState([]);
   const [indiaDistricts, setIndiaDistricts] = useState([]);
   const [indiaTalukas, setIndiaTalukas] = useState([]);
@@ -186,7 +188,7 @@ export default function App() {
   }
 
   async function loadSelectedServiceDetails(serviceId) {
-    setServiceFields([]); setServiceDocuments([]); setServiceAnswers({}); setCheckedDocuments({});
+    setServiceFields([]); setServiceDocuments([]); setServiceAnswers({}); setCheckedDocuments({}); setCustomerMatches([]); setSelectedExistingCustomerId('');
     if (!serviceId) return;
     const [fields, docs] = await Promise.all([
       supabase.from('service_fields').select('id,field_key,field_label,field_type,options,is_required,display_order').eq('service_id', serviceId).eq('is_active', true).order('display_order'),
@@ -477,7 +479,7 @@ export default function App() {
     if (missing.length) { setNotice({ type: 'error', text: 'Complete required service fields: ' + missing.map(x => x.field_label).join(', ') }); return; }
     const serviceDetails = (applicableServiceFields.length ? '\nSERVICE DETAILS\n' + applicableServiceFields.map(x => x.field_label + ': ' + (serviceAnswers[x.field_key] ?? '')).join('\n') : '') + (isPersonalJoint ? '\nJOINT APPLICANT DETAILS\n' + ['joint_applicant_name','joint_date_of_birth','joint_employment_type','joint_monthly_income','joint_existing_emi','joint_cibil_score'].map(k => ({joint_applicant_name:'Joint Applicant Name',joint_date_of_birth:'Joint Applicant Date of Birth',joint_employment_type:'Joint Applicant Employment Type',joint_monthly_income:'Joint Applicant Monthly Income',joint_existing_emi:'Joint Applicant Existing Monthly EMI',joint_cibil_score:'Joint Applicant CIBIL Score'}[k] + ': ' + (serviceAnswers[k] || ''))).join('\n') : '');
     setBusy(true); setNotice({ type: '', text: '' });
-    const { data: leadId, error } = await supabase.rpc('create_crm_lead', {
+    const { data: leadId, error } = await supabase.rpc('create_crm_lead_v2', {
       p_customer_name: [form.first_name, form.middle_name, form.last_name].filter(x => x.trim()).join(' ').toUpperCase(),
       p_first_name: form.first_name.trim().toUpperCase(),
       p_middle_name: form.middle_name.trim().toUpperCase() || null,
@@ -489,6 +491,9 @@ export default function App() {
       p_taluka: form.taluka_name,
       p_city: form.post_office,
       p_pincode: form.pincode,
+      p_mother_name: form.mother_name.trim().toUpperCase() || null,
+      p_pan_number: form.pan_number.trim().toUpperCase() || null,
+      p_existing_customer_id: selectedExistingCustomerId || null,
       p_service_id: form.service_id,
       p_lead_status: form.lead_status,
       p_next_followup_at: form.next_followup_at ? new Date(form.next_followup_at + 'T12:00:00').toISOString() : null,
@@ -698,6 +703,10 @@ export default function App() {
             <label>Last name *<input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value.replace(/[^\p{L}\p{M}]/gu, '') })} maxLength="60" autoComplete="family-name" required /></label></div>
             <label>Full name (Automatically generated)<input value={[form.first_name, form.middle_name, form.last_name].filter(Boolean).join(' ').toUpperCase()} readOnly placeholder="Full name will appear here" /></label>
             <label>Mobile number *<input value={form.mobile_number} onChange={e => setForm({ ...form, mobile_number: e.target.value.replace(/\D/g, '').slice(0, 10) })} inputMode="numeric" maxLength="10" placeholder="10-digit mobile" required /></label>
+            <label>Mother Name<input value={form.mother_name} onChange={e=>{setForm(v=>({...v,mother_name:e.target.value.toUpperCase()}));setSelectedExistingCustomerId("");}} placeholder="Mother full name" /></label>
+            <label>PAN Number<input value={form.pan_number} onChange={e=>{setForm(v=>({...v,pan_number:e.target.value.toUpperCase().replace(/\\s/g,"").slice(0,10)}));setSelectedExistingCustomerId("");}} maxLength="10" placeholder="ABCDE1234F" /></label>
+            <button type="button" className="secondary small" disabled={!/^\\d{10}$/.test(form.mobile_number)} onClick={async()=>{const {data,error}=await supabase.from("customers").select("id,customer_code,full_name,mobile_number,mother_name,pan_number").eq("mobile_number",form.mobile_number).limit(10);if(error){setNotice({type:"error",text:"Customer lookup failed: "+error.message});return;}setCustomerMatches(data||[]);setSelectedExistingCustomerId("");if(!(data||[]).length)setNotice({type:"success",text:"No existing customer found. A new Customer ID will be created."});}}>Check existing customer</button>
+            {customerMatches.length>0 && <section className="service-form"><h3>Existing customer match — confirm carefully</h3><p className="muted">Select only when Mobile, Mother Name and PAN all match. Otherwise leave unselected to create a separate Customer ID.</p>{customerMatches.map(c=><label key={c.id} className="document-check"><input type="radio" name="existingCustomer" checked={selectedExistingCustomerId===c.id} onChange={()=>setSelectedExistingCustomerId(c.id)} /><span>{c.customer_code} · {c.full_name} · Mother: {c.mother_name||"—"} · PAN: {c.pan_number||"—"}</span></label>)}</section>}
             <label>Email ID<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value.trimStart() })} maxLength="254" autoComplete="email" pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$" placeholder="name@example.com" /></label>
             <section className="service-form"><h3>Customer Location (All India)</h3>
               <label>State / Union Territory *<select required value={form.state_code} onChange={e=>{const x=indiaStates.find(v=>String(v.code)===e.target.value);setForm(v=>({...v,state_code:e.target.value,state_name:x?.name||'',district_code:'',district_name:'',taluka_code:'',taluka_name:'',post_office:''}));setPostOffices([]);}}><option value="">Select State</option>{indiaStates.map(x=><option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
