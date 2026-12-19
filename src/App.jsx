@@ -726,10 +726,14 @@ export default function App() {
                 'NRI / PIO / OCI': ['residency_status','country_of_residence','overseas_employment_type','overseas_employer_business','overseas_work_experience','foreign_monthly_income','income_currency','indian_bank_account_type'],
                 'Pensioner': ['pension_type','pension_bank','monthly_pension']
               };
-              const keys = Object.values(selectedService === 'Home Loan Application Assistance' ? homeFields : personalFields).flat();
-              const map = selectedService === 'Home Loan Application Assistance' ? homeFields : personalFields;
-              if (keys.includes(field.field_key)) return (map[category] || []).includes(field.field_key);
-              if (selectedService === 'Home Loan Application Assistance' && field.field_key === 'monthly_income') return category === 'Salaried';
+              const isPersonalLoan = selectedService === 'Personal Loan Application Assistance';
+              const isHomeLoan = selectedService === 'Home Loan Application Assistance';
+              const categoryMap = isHomeLoan ? homeFields : personalFields;
+              const categoryKeys = Object.values(categoryMap).flat();
+              if ((isPersonalLoan || isHomeLoan) && categoryKeys.includes(field.field_key)) {
+                return (categoryMap[category] || []).includes(field.field_key);
+              }
+              if (isHomeLoan && field.field_key === 'monthly_income') return category === 'Salaried';
               if (field.field_key === 'date_of_birth') return (serviceAnswers.applicant_type || '') !== 'Business';
               if (['firm_name','business_constitution','business_registration_number','business_pan','gstin','business_address','business_start_date'].includes(field.field_key)) return serviceAnswers.applicant_type === 'Business';
               return true;
@@ -749,10 +753,14 @@ export default function App() {
                 'NRI / PIO / OCI': ['residency_status','country_of_residence','overseas_employment_type','overseas_employer_business','overseas_work_experience','foreign_monthly_income','income_currency','indian_bank_account_type'],
                 'Pensioner': ['pension_type','pension_bank','monthly_pension']
               };
-              const keys = Object.values(selectedService === 'Home Loan Application Assistance' ? homeFields : personalFields).flat();
-              const map = selectedService === 'Home Loan Application Assistance' ? homeFields : personalFields;
-              if (keys.includes(field.field_key)) return (map[category] || []).includes(field.field_key);
-              if (selectedService === 'Home Loan Application Assistance' && field.field_key === 'monthly_income') return category === 'Salaried';
+              const isPersonalLoan = selectedService === 'Personal Loan Application Assistance';
+              const isHomeLoan = selectedService === 'Home Loan Application Assistance';
+              const categoryMap = isHomeLoan ? homeFields : personalFields;
+              const categoryKeys = Object.values(categoryMap).flat();
+              if ((isPersonalLoan || isHomeLoan) && categoryKeys.includes(field.field_key)) {
+                return (categoryMap[category] || []).includes(field.field_key);
+              }
+              if (isHomeLoan && field.field_key === 'monthly_income') return category === 'Salaried';
               if (field.field_key === 'date_of_birth') return (serviceAnswers.applicant_type || '') !== 'Business';
               if (['firm_name','business_constitution','business_registration_number','business_pan','gstin','business_address','business_start_date'].includes(field.field_key)) return serviceAnswers.applicant_type === 'Business';
               return true;
