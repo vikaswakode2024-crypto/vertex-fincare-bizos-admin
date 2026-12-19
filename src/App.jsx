@@ -97,7 +97,7 @@ export default function App() {
     if (!email.trim()) { setNotice({ type: 'error', text: 'Enter your registered email first.' }); return; }
     setBusy(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: window.location.origin + window.location.pathname });
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: 'https://vertex-fincare-bizos-preview-git-bi-249386-vikaswakode2024-1877.vercel.app/' });
       if (error) throw error;
       setResetEmailSent(true);
       setNotice({ type: 'success', text: 'If the account exists, a password reset link has been sent.' });
